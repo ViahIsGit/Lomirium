@@ -1,7 +1,7 @@
 # Lomirium 0.1.0 Alpha (Horizon) — Test & Verification Report
 
-**Build Classification**: **Experimental Alpha** (ARM64 userspace/kernel/Mir verified via serial in QEMU; **graphical output on Lomiri NOT yet validated in QEMU or on physical iOS hardware**).
-**Target Device for Next Verification**: iPhone 16 (iOS 27.3, min iOS 26.0, sideloaded IPA, no jailbreak, no LiveContainer).
+**Build Classification**: **Experimental Alpha** (ARM64 iOS IPA compiled & published; ARM64 userspace/kernel/Mir verified via serial in QEMU; **graphical output on Lomiri NOT yet validated in QEMU or on physical iOS hardware**).
+**Target Environment for Next Verification**: Physical iOS ARM64 device (min iOS 26.0, sideloaded IPA, no jailbreak, no LiveContainer).
 
 ---
 
@@ -10,22 +10,22 @@
 | Environment | Status | Scope Verified |
 |---|---|---|
 | **Linux x86_64 Build Host** | **VERIFIED** | RootFS assembly (1,108 ARM64 packages), EROFS `lz4hc,9` (`fsck.erofs`), `.tar.zst` SHA-256, `mir_gpu_compat.c` ARM64 cross-compile, `validate-ios-project.py` (23 Swift files vs 278 C symbols), `test_boot_ramdisk_persist.py` (5/5), C++20 `KernariumRuntime.h` API 58 syntax/ABI checks. |
-| **QEMU ARM64 TCG (`qemu-system-aarch64`)** | **PARTIAL (Serial PASS / Graphics UNVALIDATED)** | Boot 1 serial login, EROFS + persistent ext4 overlay (`UML_BOOT_PERSIST_FORMAT` on Boot 1, `UML_BOOT_PERSIST_CHECK` + `e2fsck` on Boot 2 without reformatting), systemd 255.4, D-Bus, udev, NetworkManager (`enp0s6 10.0.2.15/24`), PulseAudio, repowerd, LightDM 1.30.0 autologin (`phablet` UID 32011), Mir 1.8.2 (`lomiri-system-compositor` `540x960` on Mesa EGL 1.5 / llvmpipe), persistent Lomirium OS branding & new-user inheritance. **QMP framebuffer screenshots showed QEMU placeholder `"Display output is not active."` — graphical rendering is NOT validated.** QEMU graphics testing suspended by user direction to prioritize physical iPhone 16 testing on Kernarium's native Metal/KosmicKrisp/Zink backend. |
-| **macOS Xcode CI (GitHub Actions)** | **PENDING GITHUB CONNECTION** | `.github/workflows/build-ios.yml` hardened for Linux-only `KRuntime_6_18_4K` + `MesaEGL` + `MesaGallium` + `KosmicKrisp` + physical `iphoneos` ARM64 `.ipa`. Awaiting GitHub plugin authorization to push repository and run workflow. |
-| **iOS Simulator** | **PENDING macOS CI** | Not executed on Linux host. |
-| **Physical iPhone 16 (iOS 27.3) / Kernarium Runtime** | **PENDING HARDWARE TEST** | Primary validation target once unsigned `Lomirium-0.1.0-alpha.ipa` is built via GitHub Actions macOS and sideloaded. |
+| **QEMU ARM64 TCG (`qemu-system-aarch64`)** | **PARTIAL (Serial PASS / Graphics UNVALIDATED)** | Boot 1 serial login, EROFS + persistent ext4 overlay (`UML_BOOT_PERSIST_FORMAT` on Boot 1, `UML_BOOT_PERSIST_CHECK` + `e2fsck` on Boot 2 without reformatting), systemd 255.4, D-Bus, udev, NetworkManager (`enp0s6 10.0.2.15/24`), PulseAudio, repowerd, LightDM 1.30.0 autologin (`phablet` UID 32011), Mir 1.8.2 (`lomiri-system-compositor` `540x960` on Mesa EGL 1.5 / llvmpipe), persistent Lomirium OS branding & new-user inheritance. **QMP framebuffer screenshots showed QEMU placeholder `"Display output is not active."` — graphical rendering is NOT validated.** QEMU graphics testing suspended by user direction to prioritize physical iOS testing on Kernarium's native Metal/KosmicKrisp/Zink backend. |
+| **macOS Xcode CI (GitHub Actions)** | **VERIFIED (`49535622038`)** | Compiled Linux 6.18.60 ARM64 Darwin UML kernel (`CONFIG_SECURITY_APPARMOR=y` + BTF), `ios-network`, Apple GPU stack (`MesaEGL`, `MesaGallium`, `KosmicKrisp` Metal 4), `KRuntime_6_18_4K.xcframework`, and `Lomirium.xcodeproj` (`Release`, `-sdk iphoneos`, Xcode 26.6 / `iPhoneOS26.5.sdk`, `arm64`, Bundle ID `space.dksocial.lomirium`). Verified all 4 embedded frameworks inside `Lomirium.app/Frameworks/` and attached unsigned `Lomirium-0.1.0-alpha.ipa` + `SHA256SUMS.ios` to GitHub Release `v0.1.0-alpha`. |
+| **iOS Simulator** | **NOT RUN** | Build prioritized physical `iphoneos` ARM64 device target. |
+| **Physical iOS Device / Kernarium Runtime** | **PENDING HARDWARE TEST** | Unsigned `Lomirium-0.1.0-alpha.ipa` is live on GitHub Release `v0.1.0-alpha` for sideload signing and real on-device testing. |
 
 ---
 
 ## 2. Verified Artifacts & Integrity (SHA-256)
 
-| Artifact | Path | Size (bytes) | SHA-256 | Verification |
+| Artifact | Path / URL | Size (bytes) | SHA-256 | Verification |
 |---|---|---|---|---|
+| Unsigned ARM64 IPA | https://github.com/ViahIsGit/Lomirium/releases/download/v0.1.0-alpha/Lomirium-0.1.0-alpha.ipa | `26821990` | `bd9150100fbd40aaf394c9b1924fe7b45d80265e823e74c84f689936d926af6c` | Built in CI run `49535622038`; `arm64`, `space.dksocial.lomirium`, 4 embedded frameworks verified |
 | RootFS EROFS (`lz4hc,9`, 57,487 inodes) | `.build/toucharium-rootfs/Lomirium-RootFS-arm64.erofs` | `1045880832` | `c358ca9677ae99f64b7486e84b5b0f412866dd0b057a3554a73ea42c1bcf1f59` | `fsck.erofs` OK + mounted live in QEMU ARM64 |
 | RootFS TAR.ZST | `.build/toucharium-rootfs/Lomirium-RootFS-arm64.tar.zst` | `614868966` | `dd463496f756ae0f3b6ab6d924c7f84a50aa828385b5c1bba2e723027c729f39` | `sha256sum` verified |
 | Mesa 24.0.9 ABI match (`libgbm.so.1.0.0`) | Guest `/usr/lib/aarch64-linux-gnu/libgbm.so.1.0.0` | — | `bb2af01ce02c0b007f954f308c2ddd2ceb8b2d5746eda2a10ccd8960996f6756` | Exact match with `kobewang126/Kernarium` shim |
 | Mesa 24.0.9 ABI match (`libEGL_mesa.so.0.0.0`) | Guest `/usr/lib/aarch64-linux-gnu/libEGL_mesa.so.0.0.0` | — | `50a68284279be49a203637fcd538d838294f83688efb4b5f134bc17610421e0c` | Exact match with `kobewang126/Kernarium` shim |
-| Unsigned ARM64 IPA | `Lomirium-0.1.0-alpha.ipa` | Pending macOS CI | Pending macOS CI | Built via `.github/workflows/build-ios.yml` |
 
 ---
 

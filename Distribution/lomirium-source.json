@@ -22,9 +22,9 @@
           "version": "0.1.0-alpha",
           "buildVersion": "1",
           "date": "2026-12-15",
-          "localizedDescription": "0.1.0 Alpha (Horizon — Experimental Build): Native SwiftUI OLED interface, automated EROFS rootfs setup wizard, SHA-256 verification, persistent ext4 overlay, kernel/Mir/Lomiri diagnostic console + log export, and Lomirium OS persistent branding. Graphical session is experimental pending physical iPhone 16 verification.",
+          "localizedDescription": "0.1.0 Alpha (Horizon — Experimental Build): Native SwiftUI OLED interface, automated EROFS rootfs setup wizard, SHA-256 verification, persistent ext4 overlay, kernel/Mir/Lomiri diagnostic console + log export, and Lomirium OS persistent branding. Graphical session is experimental pending physical iOS device verification.",
           "downloadURL": "https://github.com/ViahIsGit/Lomirium/releases/download/v0.1.0-alpha/Lomirium-0.1.0-alpha.ipa",
-          "size": 0,
+          "size": 26821990,
           "minOSVersion": "26.0"
         }
       ],
