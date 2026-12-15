@@ -1,80 +1,62 @@
-# Toucharium by DKLabs
+<p align="center">
+  <img src="Branding/Lomirium-Horizon-Transparent.svg" alt="Lomirium Horizon Logo" width="160" />
+</p>
 
-**Codename: Horizon** • **Version: `0.1.0-alpha`** • **Bundle ID: `space.dksocial.toucharium`**
+<h1 align="center">Lomirium</h1>
 
-Toucharium is an open-source native SwiftUI iOS application maintained by **DKLabs** that runs a **real ARM64 Ubuntu Touch Linux system** (Linux kernel, `systemd`, `D-Bus`, **Mir** compositor, **Lomiri** desktop/mobile shell, Qt5/Qt6, Maliit, Mesa, and authentic Ubuntu Touch applications) **locally and offline on iOS** without jailbreak or LiveContainer.
+<p align="center">
+  <strong>Lomirium — Ubuntu Touch on iOS. Free and open source.</strong><br/>
+  <code>0.1.0-alpha</code> (Codename: <strong>Horizon</strong>) · Experimental Build · Maintained by <strong>DKLabs</strong><br/>
+  Bundle ID: <code>space.dksocial.lomirium</code> · License: <code>GPL-2.0-or-later</code>
+</p>
 
-> Toucharium is **not** a WebView mockup, theme, or remote desktop stream. It executes a genuine ARM64 Linux kernel and mainline UBports `24.04-2.x` Ubuntu Touch userspace directly on-device using the **Kernarium** runtime infrastructure.
-
----
-
-## Key Capabilities
-
-- **Real Ubuntu Touch 24.04-2.x (Mainline ARM64)**: Official Ubuntu `24.04.5` LTS ARM64 base + UBports `24.04-2.x` mainline packages (`lomiri`, `mir1-platform-graphics-mesa-kms16`, `qtmir-qt5-mir1`, `ubuntu-touch-session-mir`, `lomiri-system-settings`, `maliit-framework`, `lomiri-keyboard`, `morph-browser-qt6`, and preinstalled OpenStore Click apps) — zero Halium or Android blobs.
-- **Kernarium Runtime Extended for Persistent Linux Guests (API 58)**:
-  - Embedded Linux `6.18.60` UML kernel (`KRuntime_6_18_4K.framework`) + threaded ARM64 gadget interpreter (works **without JIT** or jailbreak).
-  - Optional **JIT** via **StikDebug** (`stikdebug://enable-jit`) with genuine status detection.
-  - Persistent ext4 writable overlay (`UML_BOOT_UPPER=ext4-persist`) with automatic `e2fsck` crash recovery and offline `resize2fs` safe disk growth (`UML_BOOT_GROW=1`).
-  - Enabled Virtio hardware keyboard, mouse, and trackpad input for Linux guests.
-  - Recovery Mode (`systemd.unit=rescue.target`) and explicit Mesa LLVMpipe software rendering flag (`toucharium.swrender=1`).
-- **Native iOS 26+ SwiftUI Interface**:
-  - Pure OLED black (`#000000`) theme with purple (`#8B5CF6`) and orange (`#F97316`) Horizon accents, Dynamic Type, and native iOS 26 Liquid Glass (`glassEffect`).
-  - Guided 7-step Setup Wizard (manifest version selection, resumable download, streaming SHA-256 verification, staging, persistent disk configuration, first boot, live Lomiri display) + interrupted install recovery.
-  - Full 10-section Settings (Performance, Display, Storage with safe grow / SHA-256 backup & restore / local image import / reinstall / confirmed factory reset, Input, Audio + Microphone, Network, JIT, Advanced, Developer Tools, About).
-  - Real `AF_VSOCK` (port `5600`) bridge (`toucharium-agent`) for bidirectional clipboard sync, iOS Files import/export, live guest diagnostics, and graceful shutdown/reboot.
+<p align="center">
+  <a href="README.pt-BR.md">Português (Brasil)</a> ·
+  <a href="BUILD.md">Build Guide</a> ·
+  <a href="TEST-REPORT.md">Test Report</a> ·
+  <a href="UPSTREAM.md">Upstream Credits</a> ·
+  <a href="CHECKPOINT.md">Checkpoint</a>
+</p>
 
 ---
 
-## Architecture
+> [!WARNING]
+> **Experimental Alpha Build**: ARM64 Linux kernel boot, persistent EROFS + ext4 overlay, systemd, D-Bus, LightDM, Mir (`lomiri-system-compositor` `540x960` on Mesa EGL 1.5 / LLVMpipe), and persistent Lomirium OS branding have been verified via serial console in QEMU ARM64. **Graphical Lomiri rendering has NOT yet been validated visually on QEMU or physical iOS hardware.** Physical iPhone 16 (iOS 27.3, min iOS 26.0) is the active validation target.
 
-```text
-Toucharium.app (space.dksocial.toucharium — iOS 26+, SwiftUI + Liquid Glass)
-├── TouchariumCore (SwiftPM pure domain logic + TouchariumCoreTests)
-├── Native SwiftUI Interface (Home, 7-step Setup Wizard, Live Session, 10-section Settings, Dev Tools)
-├── GuestHost (Reused upstream display, multitouch, hardware keyboard/mouse, runtime loader)
-├── Kernarium Runtime (API 58 — KRuntime_6_18_4K, MesaEGL, MesaGallium, device-only KosmicKrisp)
-│   ├── Native ARM64 Linux 6.18 UML Kernel
-│   ├── ARM64 Gadget Interpreter + Optional StikDebug JIT
-│   ├── Graphics: Virtio-GPU (Virgl → Zink → KosmicKrisp → Metal 4) + Mesa LLVMpipe fallback
-│   ├── Storage: Read-only EROFS rootfs + Persistent ext4 overlay (ext4-persist)
-│   ├── Input: 10-point Multitouch + Virtual Keyboard + Bluetooth Keyboard/Mouse/Trackpad
-│   ├── Audio: Virtio-Sound + Optional Microphone (with iOS permission)
-│   ├── Network: User-mode SLiRP + AF_VSOCK (port 5600) host-guest agent
-└── Ubuntu Touch 24.04-2.x Mainline Guest (ARM64)
-    ├── systemd + udev + D-Bus + NetworkManager + PulseAudio
-    ├── toucharium-device-init + toucharium-agent
-    ├── Mir (mesa-kms / gbm-kms) + Wayland + Qt5/Qt6 + QtMir
-    └── Unmodified Lomiri Shell + Maliit Keyboard + System Settings + Morph Browser + Click Apps
-```
+## Overview
 
----
+**Lomirium** is a free, open-source native SwiftUI iOS application by **DKLabs** designed to run **real ARM64 Ubuntu Touch (`24.04-2.x` mainline)** — Linux kernel, `systemd`, `D-Bus`, **Mir**, **Lomiri**, Qt, Maliit, and Mesa — **locally and offline on iOS** without jailbreak, without LiveContainer, without ads/paywalls, and without remote streaming or WebViews.
 
-## Project Layout
+Built on the GPL-2.0-or-later [**Kernarium**](https://github.com/imxieyi/Kernarium) runtime with selective GPL-2.0-or-later Ubuntu Touch virtual-device compatibility adaptations documented in [UPSTREAM.md](UPSTREAM.md).
 
-- [`Toucharium/`](Toucharium/) — Native SwiftUI iOS application, `TouchariumCore` SwiftPM package, `TouchariumTests`, `TouchariumUITests`, `Horizon.icon`, and `Toucharium.xcodeproj`
-- [`tools/rootfs/toucharium/`](tools/rootfs/toucharium/) — ARM64 Ubuntu Touch 24.04-2.x mainline rootfs builder, guest overlay (`toucharium-agent`, `toucharium-device-init`), static iOS project validator, and QEMU ARM64 Phases 1–4 verification suite
-- [`tools/rootfs/boot-ramdisk/`](tools/rootfs/boot-ramdisk/) — Per-run Linux initramfs extended with `UML_BOOT_UPPER=ext4-persist`
-- [`Kernarium/Runtime/`](Kernarium/Runtime/) — Kernarium C/ObjC++ runtime extended to API 58 for Linux boot flags and Linux hardware input
-- [`GuestHost/`](GuestHost/) — Shared upstream Swift/ObjC++ guest display, input, and runtime loader components
-- [`.github/workflows/`](.github/workflows/) — Automated GitHub Actions pipelines for Linux rootfs + QEMU tests, macOS runtime + Simulator tests + IPA packaging, and clean source releases
-- [`sideload/toucharium-source.json`](sideload/toucharium-source.json) — AltStore / SideStore repository source
-- [`manifests/rootfs-manifest.json`](manifests/rootfs-manifest.json) — Versioned SHA-256 rootfs download manifest
+## Verified vs. Experimental Status
 
----
+| Component | Status | Details |
+|---|---|---|
+| Ubuntu Touch `24.04-2.x` ARM64 RootFS (`1,108` packages) | **Verified (Linux + QEMU serial)** | Read-only EROFS (`lz4hc,9`, `fsck.erofs` OK) + persistent ext4 overlay (`e2fsck` recovery without reformatting) |
+| Persistent Lomirium OS Branding (Dark OLED, `#8B5CF6`, Horizon) | **Verified live in guest** | Applies to new users automatically; user wallpaper overrides persist; preserves `ID=ubuntu` / `noble` APT compatibility |
+| Native SwiftUI iOS App (`Lomirium/`) + Diagnostics | **Static/ABI verified; macOS IPA CI ready** | 23 Swift files validated against 278 Kernarium C symbols; includes kernel console, boot/Mir/Lomiri diagnostics, `ShareLink` log export, Recovery Mode, JIT detection |
+| Graphical Lomiri Session on iOS / Kernarium Metal/KosmicKrisp | **Experimental (Pending iPhone 16 test)** | To be tested directly on physical iPhone 16 using the macOS CI-built IPA |
 
-## Documentation
+## Building the Experimental IPA via GitHub Actions (No Local Mac Required)
 
-- [`BUILD.md`](BUILD.md) — Building on GitHub Actions, Linux rootfs, macOS Xcode, and sideloading via AltStore / SideStore
-- [`PORTING.md`](PORTING.md) — Mainline Linux 6.18 UML compatibility audit, Mir/Lomiri graphics pipeline, and virtual hardware adaptation
-- [`COMPATIBILITY.md`](COMPATIBILITY.md) — Honest compatibility matrix (Linux/QEMU verified vs iOS Simulator vs physical iPhone 16 / iOS 27.3 vs unsupported hardware)
-- [`TEST-REPORT.md`](TEST-REPORT.md) — Real executed test results, logs, memory readings, and QEMU framebuffer screenshots
-- [`CHANGELOG.md`](CHANGELOG.md) — Release history for `0.1.0-alpha` (Horizon)
+1. Push this repository to GitHub (`main` branch).
+2. Create GitHub Release `v0.1.0-alpha` and upload the separate RootFS assets (`Lomirium-RootFS-arm64.erofs`, `Lomirium-RootFS-arm64.tar.zst`, `rootfs-manifest.json`, `SHA256SUMS`).
+3. Open **Actions → Build Lomirium iOS ARM64 Runtime & Experimental IPA → Run workflow** (optionally set `release_tag` to `v0.1.0-alpha`).
+4. Download `Lomirium-0.1.0-alpha.ipa` (unsigned ARM64 IPA for sideloading via **SideStore**, **AltStore**, or **Sideloadly** — or signed automatically when Apple signing secrets are configured in GitHub Secrets).
 
----
+See [BUILD.md](BUILD.md) for local macOS/Xcode and Linux RootFS reproduction instructions.
 
-## Credits & Licensing
+## Installing on iPhone (Sideload)
 
-Toucharium is free and open-source software licensed under **`GPL-2.0-or-later`** (see [`LICENSE`](LICENSE) and [`LICENSES/`](LICENSES/)).
+1. Sign and install `Lomirium-0.1.0-alpha.ipa` via SideStore, AltStore, or Sideloadly (iOS 26.0+ required; tested target: iPhone 16 on iOS 27.3; no jailbreak or LiveContainer required).
+2. Open **Lomirium** and run the Setup Wizard to automatically download `Lomirium-RootFS-arm64.erofs` (verified with SHA-256) or import a local `.erofs` file via iOS Files.
+3. Optional JIT: connect via **StikDebug** when available; Lomirium also supports the Kernarium interpreter fallback without JIT.
+4. For physical-device debugging, open **Developer Tools** (`>_`) to view live kernel/serial logs, query guest Mir/Lomiri diagnostics, boot **Recovery Mode**, or tap **Export Logs**.
 
-- Built directly upon [**Kernarium** and **Andarium**](https://github.com/imxieyi/Kernarium) by `imxieyi` (upstream revision `66be6aed2249be376ee43760ae4b54e72cc95b9e`). All upstream copyright notices and license headers are preserved.
-- Guest operating system packages come from [**UBports / Ubuntu Touch**](https://ubports.com/) (`24.04-2.x`), [**Lomiri**](https://lomiri.com/), [**Canonical Mir**](https://github.com/canonical/mir), [**Ubuntu**](https://ubuntu.com/), and [**Mesa**](https://mesa3d.org/).
+## Upstream Credits & License
+
+Lomirium is released under **GPL-2.0-or-later** ([LICENSE](LICENSE)) and builds upon:
+- [**Kernarium & Andarium**](https://github.com/imxieyi/Kernarium) (`GPL-2.0-or-later`, commit `66be6aed2249`)
+- Selective GPL-2.0-or-later Ubuntu Touch compatibility adaptations from [**kobewang126/Kernarium**](https://github.com/kobewang126/Kernarium/tree/release) (`c86faa29ce00`, fully itemized in [UPSTREAM.md](UPSTREAM.md))
+- **Ubuntu 24.04.5 LTS**, **UBports Ubuntu Touch 24.04-2.x**, **Lomiri**, **Canonical Mir**, and **Mesa**
