@@ -223,6 +223,18 @@ final class LomiriumCoreTests: XCTestCase {
         XCTAssertEqual(snap.recommendedScaleFactor, 0.90, accuracy: 0.001)
     }
 
+    func testHorizonDefaultsAndSerialEscapeSequences() {
+        let config = LomiriumMachineConfiguration()
+        XCTAssertEqual(config.vcpuCount, 2)
+        XCTAssertEqual(config.guestMemoryMiB, 3072)
+        XCTAssertFalse(config.preferJITWhenAvailable)
+        XCTAssertEqual(config.graphicsBackend, .automatic)
+        var console = ConsoleLogBuffer()
+        console.append("\u{1b}[0;")
+        console.append("31mFAILED\u{1b}[0m\n")
+        XCTAssertEqual(console.fullText, "FAILED")
+    }
+
     func testGuestAgentProtocolRoundTrip() throws {
         let req = GuestAgentRequest.clipboardSet("Hello Lomiri")
         let encoded = try req.encodeLine()

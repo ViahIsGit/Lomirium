@@ -1,0 +1,27 @@
+# Lomirium 0.1.1 Alpha — Horizon Hotfix
+
+DKLabs · Ubuntu Touch 24.04-2.x ARM64 · Kernarium 66be6aed · Bundle ID space.dksocial.lomirium
+
+## Diagnóstico
+
+O compositor do sistema alcançou READY e o PAM autenticou phablet. O login do LightDM iniciou a sessão c1. O diretório do logind apareceu como phablet com modo 0700. O alvo ubuntu-touch-session-unencrypted.target requer lomiri-full-greeter.service. O modo full-shell inativo, por si só, não indica falha. O Polkit tem uma espera explícita de três segundos antes da execução.
+
+Na reprodução ARM64, ambas as migrações terminaram. QtMir detectou Virtual-1 em 540 × 960. O último erro do processo foi a falta de TLS estático para libhybris/linker/q.so. A dependência da sessão falhou e o LightDM iniciou o greeter, que também registrou a falha de TLS. O status de fscrypt em OverlayFS e a ausência do tablet na API de touchscreen foram reproduzidos separadamente. Nenhum dos dois impediu o lançamento do QtMir.
+
+## Mudanças
+
+- GLVND seleciona Mesa. A imagem também registra o provedor EGL Android. A seleção do Mesa sozinha não eliminou todos os acessos ao Libhybris. A sessão recebe reserva de TLS de 16 KiB para carregamento tardio. O wrapper QtMir conserva mirserver e o protocolo de prontidão original. O sistema testa GBM e permite llvmpipe. O spinner continua controlado pelo compositor.
+- O login consulta candidatos a PartOf em lote. A construção configura fscrypt sem criptografar diretórios. As migrações e as sessões PAM permanecem habilitadas.
+- O serviço de entrada tenta os sockets do sistema e do usuário separadamente. Um tablet absoluto QEMU é diferente do multitouch Kernarium. O convidado restringe suspensão por systemd e gravações diretas de repowerd.
+- Perfil equilibrado de 2 vCPUs e até 3072 MiB. JIT continua opcional. O limite de apresentação Metal não controla a frequência da CPU. Os avisos RCU permanecem habilitados.
+- O initramfs dispensa grep. Somente discos novos com marcador podem ser formatados no modo persistente. Um disco desconhecido ou uma falha grave do e2fsck interrompe a montagem. O modo temporário utiliza outro arquivo.
+- A rede DHCP usa SLiRP e a rota ativa do iPhone. O Ubuntu vê Ethernet e pode usar dados móveis. Não recebe credenciais do Wi-Fi.
+- O agente aceita cmd e op. Developer Tools oferece reinício de LightDM ou Lomiri e seleção de software ou modo automático. Refresh Export coleta o journal do boot até 2,5 MB e até 400 KB finais por arquivo de log. Revise dados pessoais antes de compartilhar.
+
+## Atualização e validação
+
+Desligue o sistema, faça um backup do disco e mantenha o mesmo Bundle ID e assinatura compatível. Importe a EROFS nos ajustes sem apagar os dados. O app e a imagem devem ser atualizados juntos. A camada superior pode preservar arquivos antigos em /etc. Mantenha a imagem anterior para reversão.
+
+No QEMU TCG com Linux Debian 6.12.117 ARM64 foram observados EROFS, EXT4, DHCP 10.0.2.15, login, llvmpipe, persistência de arquivo e desligamento systemd. Os ensaios curtos com 1, 4 e 6 vCPUs montaram a imagem e calcularam SHA-256 antes do desligamento. O teste com 6 registrou atraso de hrtimer. Esses testes não isolam a causa dos stalls no interpretador do Kernarium.
+
+A validação no iPhone precisa confirmar tela inicial, teclado, gestos, VirGL, reconexão de rede, desligamento, recuperação e estabilidade sob pressão de memória. O IPA de CI pode exigir assinatura antes da instalação.

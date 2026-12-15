@@ -3,11 +3,16 @@
 id=Lomirium Ethernet
 type=ethernet
 autoconnect=true
+autoconnect-retries=0
+autoconnect-priority=50
 
 [ethernet]
 
 [ipv4]
 method=auto
+may-fail=false
+ignore-auto-dns=false
 
 [ipv6]
 method=auto
+may-fail=true

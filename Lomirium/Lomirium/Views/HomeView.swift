@@ -20,15 +20,30 @@ struct HomeView: View {
                     }
 
                     if let system = controller.installedSystem {
-                        sessionPreviewCard(system: system)
-                        primaryControlsRow
-                        machineStatusGrid
+                        if controller.lastPreviewImage != nil {
+                            sessionPreviewCard(system: system)
+                        } else if case .failed(let message) = controller.sessionState {
+                            Label(message, systemImage: "exclamationmark.triangle")
+                                .foregroundStyle(LomiriumTheme.statusRed)
+                        }
+
+                        DisclosureGroup("Performance & JIT") {
+                            machineStatusGrid
+                            jitStatusCard
+                        }
+                        .tint(LomiriumTheme.accentPurple)
+                        .padding(14)
+                        .touchariumGlassCard(cornerRadius: 18)
+
+                        DisclosureGroup("Storage") {
+                            storageSummaryCard
+                        }
+                        .tint(LomiriumTheme.accentPurple)
+                        .padding(14)
+                        .touchariumGlassCard(cornerRadius: 18)
                     } else {
                         notInstalledCard
                     }
-
-                    jitStatusCard
-                    storageSummaryCard
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
@@ -39,6 +54,13 @@ struct HomeView: View {
                     LomiriumTheme.subtleHorizonGlow.ignoresSafeArea()
                 }
             )
+            .safeAreaInset(edge: .bottom) {
+                if controller.installedSystem != nil {
+                    primaryControlsRow
+                        .padding()
+                        .background(LomiriumTheme.oledBlack)
+                }
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -170,22 +192,6 @@ struct HomeView: View {
                         .scaledToFill()
                         .frame(maxWidth: .infinity, minHeight: 170, maxHeight: 210)
                         .clipped()
-                } else {
-                    VStack(spacing: 10) {
-                        Image(systemName: "rectangle.on.rectangle.angled")
-                            .font(.largeTitle)
-                            .foregroundStyle(LomiriumTheme.horizonGradient)
-                        Text("No Session Snapshot Yet")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(LomiriumTheme.textPrimary)
-                        Text("Start Ubuntu Touch to render the live Mir / Lomiri session locally on this iPhone.")
-                            .font(.caption)
-                            .foregroundStyle(LomiriumTheme.textSecondary)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 18)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 164)
-                    .background(LomiriumTheme.oledBlack.opacity(0.85))
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -235,30 +241,24 @@ struct HomeView: View {
             .tint(LomiriumTheme.accentPurple)
             .accessibilityIdentifier("toucharium.home.startButton")
 
-            Button {
-                controller.restartUbuntuTouch()
-            } label: {
-                Label("Restart", systemImage: "arrow.clockwise")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
+            if controller.sessionState.isActive {
+                Menu {
+                    Button("Restart", systemImage: "arrow.clockwise") {
+                        controller.restartUbuntuTouch()
+                    }
+                    .accessibilityIdentifier("toucharium.home.restartButton")
+                    Button("Stop", systemImage: "stop.fill", role: .destructive) {
+                        controller.stopUbuntuTouch()
+                    }
+                    .accessibilityIdentifier("toucharium.home.stopButton")
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.title2)
+                        .frame(width: 44, height: 44)
+                }
+                .accessibilityLabel("Session controls")
+                .tint(LomiriumTheme.accentPurple)
             }
-            .buttonStyle(.bordered)
-            .tint(LomiriumTheme.accentOrange)
-            .disabled(!controller.sessionState.isActive)
-            .accessibilityIdentifier("toucharium.home.restartButton")
-
-            Button(role: .destructive) {
-                controller.stopUbuntuTouch()
-            } label: {
-                Label("Stop", systemImage: "stop.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-            }
-            .buttonStyle(.bordered)
-            .disabled(!controller.sessionState.isActive)
-            .accessibilityIdentifier("toucharium.home.stopButton")
         }
     }
 

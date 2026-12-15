@@ -9,7 +9,7 @@ on:
     inputs:
       version:
         description: "Release version label"
-        default: "0.1.0-alpha"
+        default: "0.1.1-alpha"
         required: true
 
 permissions:

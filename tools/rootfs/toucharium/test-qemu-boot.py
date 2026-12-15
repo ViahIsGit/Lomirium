@@ -153,7 +153,7 @@ class QEMUSerialGuest:
         qmp_sock: pathlib.Path,
         serial_log: pathlib.Path,
         extra_append: str = "",
-        memory_mib: int = 2048,
+        memory_mib: int = 3072,
         cpus: int = 2,
     ) -> None:
         self.qmp_sock = qmp_sock
@@ -271,16 +271,18 @@ class QEMUSerialGuest:
         marker = f"__DONE_{int(time.monotonic()*1000)}__"
         self.send(f"{command}; echo {marker}:$?\n")
         out = self.read_until([f"{marker}:"], timeout=timeout)
-        self.read_until(["LOMIRIUM_PROMPT# "], timeout=10.0)
+        if "LOMIRIUM_PROMPT# " not in out:
+            self.read_until(["LOMIRIUM_PROMPT# "], timeout=10.0)
         lines = out.splitlines()
         cleaned = [ln for ln in lines if marker not in ln and "LOMIRIUM_PROMPT#" not in ln]
         return "\n".join(cleaned).strip()
 
     def stop(self) -> None:
         try:
-            self.send("sync; poweroff -f\n")
-            time.sleep(2.0)
-        except OSError:
+            self.send("sync; systemctl poweroff\n")
+            self.read_until(["Power down"], timeout=100.0)
+            self.proc.wait(timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
             pass
         if self.proc.poll() is None:
             self.proc.terminate()
@@ -301,6 +303,7 @@ def main() -> int:
     parser.add_argument("--kernel-dir", required=True, type=pathlib.Path)
     parser.add_argument("--screenshots-dir", required=True, type=pathlib.Path)
     parser.add_argument("--report-json", required=True, type=pathlib.Path)
+    parser.add_argument("--cpus", type=int, choices=(1, 2, 4, 6), default=2)
     parser.add_argument("--userdata", type=pathlib.Path, default=None)
     parser.add_argument("--extra-append", type=str, default="")
     parser.add_argument("--skip-reboot", action="store_true")
@@ -322,6 +325,7 @@ def main() -> int:
             "environment": "Linux x86_64 host -> qemu-system-aarch64 (TCG software CPU emulation)",
             "erofs_image": str(args.erofs),
             "extra_append": args.extra_append,
+            "cpus": args.cpus,
             "phases": {},
             "screenshots": [],
         }
@@ -331,7 +335,8 @@ def main() -> int:
         userdata = args.userdata if args.userdata else (tmp_dir / "userdata.ext4")
         if not userdata.exists():
             userdata.parent.mkdir(parents=True, exist_ok=True)
-            with userdata.open("wb") as f:
+            with userdata.open("xb") as f:
+                f.write(b"LOMIRIUM-NEW-DISK-1\n")
                 f.truncate(2 * 1024 * 1024 * 1024)
 
         qmp_sock = tmp_dir / "qmp.sock"
@@ -347,6 +352,7 @@ def main() -> int:
                 qmp_sock=qmp_sock,
                 serial_log=serial_log_1,
                 extra_append=args.extra_append,
+                cpus=args.cpus,
             )
             qmp = QMPClient(qmp_sock)
 
@@ -399,16 +405,15 @@ def main() -> int:
                 egl_check = guest.run_cmd("LIBGL_ALWAYS_SOFTWARE=1 eglinfo -B 2>&1 | head -n 25 || true")
                 meminfo = guest.run_cmd("grep -E '^(MemTotal|MemFree|MemAvailable):' /proc/meminfo")
 
-                # Wait up to 90s for LightDM / Mir / Lomiri graphical session to render
-                print("Waiting for LightDM / Mir / Lomiri graphical session...")
-                for wait_i in range(18):
-                    ps_gfx = guest.run_cmd("ps -eo pid,user,rss,comm | grep -iE 'lightdm|lomiri|mir|maliit|qtmir' | grep -v grep || true")
-                    if "lomiri" in ps_gfx.lower():
-                        print(f"Lomiri detected after {wait_i * 5}s!")
-                        break
-                    time.sleep(5)
-
-                time.sleep(25)
+                # A matching compositor or spinner process is insufficient.
+                ready = guest.run_cmd(
+                    "timeout 240 sh -c 'until pgrep -x lomiri >/dev/null && "
+                    "test -S /run/user/32011/wayland-0 && "
+                    "! pgrep -f ^/usr/bin/lomiri-system-compositor-spinner >/dev/null && "
+                    "sudo -u phablet XDG_RUNTIME_DIR=/run/user/32011 "
+                    "systemctl --user is-active --quiet ubuntu-touch-session-unencrypted.target; "
+                    "do sleep 5; done; echo SESSION_ACTIVE'", timeout=255)
+                report["phases"]["session_active"] = "SESSION_ACTIVE" in ready.splitlines()
 
                 lightdm_status = guest.run_cmd("systemctl is-active lightdm.service || true")
                 ps_gfx = guest.run_cmd("ps -eo pid,user,rss,comm | grep -iE 'lightdm|lomiri|mir|maliit|qtmir|wayland' | grep -v grep || true")
@@ -475,7 +480,7 @@ def main() -> int:
                 if ok1:
                     report["screenshots"].append({"file": shot1.name, "size": list(size1), "non_black_ratio": round(ratio1, 4)})
 
-                # Inject real touchscreen swipe (left edge -> right to open Lomiri Launcher)
+                # Inject an absolute tablet drag (left edge -> right to open Lomiri Launcher)
                 qmp.send_swipe(400, 16000, 14000, 16000)
                 time.sleep(8)
                 shot2 = args.screenshots_dir / "02-qemu-arm64-touch-interaction.png"
@@ -516,6 +521,7 @@ def main() -> int:
                 qmp_sock=qmp_sock,
                 serial_log=serial_log_2,
                 extra_append=args.extra_append,
+                cpus=args.cpus,
             )
             try:
                 logged_in_2 = guest2.login_phablet(timeout=300.0)
@@ -538,12 +544,16 @@ def main() -> int:
                     "phablet_default_wallpaper_persisted": "lomirium-horizon-oled.png" in phablet_bg_boot2,
                     "phablet_bg_boot2": phablet_bg_boot2,
                 }
-                print("Persistence reboot verified:", report["phases"]["persistence_reboot"])
+                print("Persistence reboot result:", report["phases"]["persistence_reboot"])
             finally:
                 guest2.stop()
 
     args.report_json.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"=== QEMU verification report written to {args.report_json} ===")
+    if not args.boot2_only and not report["phases"].get("session_active"):
+        return 1
+    if not args.skip_reboot and not report["phases"]["persistence_reboot"]["marker_survived"]:
+        return 1
     return 0
 
 

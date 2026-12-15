@@ -6,7 +6,7 @@ lomirium:
     - kernarium
     - uml
     - qemu-aarch64
-  PrettyName: "Lomirium OS 0.1.0 Alpha (Horizon)"
+  PrettyName: "Lomirium OS 0.1.1 Alpha (Horizon Hotfix)"
   DeviceType: phone
   GridUnit: 16
   PrimaryOrientation: Portrait

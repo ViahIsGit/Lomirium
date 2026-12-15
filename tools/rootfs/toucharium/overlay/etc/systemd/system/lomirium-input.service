@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 [Unit]
 Description=Configure the Lomirium virtual touchscreen in Mir
-Requires=lightdm.service
+Wants=lightdm.service
 After=lightdm.service
 PartOf=lightdm.service
-StartLimitIntervalSec=0
+StartLimitIntervalSec=infinity
+StartLimitBurst=3
 
 [Service]
 Type=oneshot
 ExecStart=/usr/libexec/lomirium-configure-input
-TimeoutStartSec=140
+TimeoutStartSec=70
 Restart=on-failure
-RestartSec=3
+RestartSec=8
 RemainAfterExit=yes

@@ -45,6 +45,14 @@ public struct GuestAgentRequest: Codable, Sendable, Equatable {
         GuestAgentRequest(cmd: "write_file", text: nil, path: path, contentBase64: data.base64EncodedString())
     }
 
+    public static func recover(_ action: String) -> GuestAgentRequest {
+        GuestAgentRequest(cmd: "recover", text: action, path: nil, contentBase64: nil)
+    }
+
+    public static func bootLogs() -> GuestAgentRequest {
+        GuestAgentRequest(cmd: "boot_logs", text: nil, path: nil, contentBase64: nil)
+    }
+
     public static func poweroff() -> GuestAgentRequest {
         GuestAgentRequest(cmd: "poweroff", text: nil, path: nil, contentBase64: nil)
     }
@@ -76,6 +84,8 @@ public struct GuestFileEntry: Codable, Sendable, Equatable, Identifiable {
 }
 
 public struct GuestDiagnosticsSnapshot: Codable, Sendable, Equatable {
+    public let bootID: String?
+    public let ipv4: [String]?
     public let kernel: String
     public let arch: String
     public let renderer: String
@@ -86,6 +96,7 @@ public struct GuestDiagnosticsSnapshot: Codable, Sendable, Equatable {
     public let memAvailableKB: Int64?
 
     enum CodingKeys: String, CodingKey {
+        case bootID, ipv4
         case kernel
         case arch
         case renderer

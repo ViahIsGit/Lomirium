@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 [Unit]
 Description=Toucharium Host-Guest Integration Agent (Virtio-vsock)
-After=dbus.service NetworkManager.service toucharium-device-init.service
+After=dbus.service toucharium-device-init.service
 
 [Service]
 Type=simple

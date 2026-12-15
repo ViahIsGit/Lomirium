@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Lomirium — Ubuntu Touch on iOS. Free and open source.</strong><br/>
-  <code>0.1.0-alpha</code> (Codename: <strong>Horizon</strong>) · Experimental Build · Maintained by <strong>DKLabs</strong><br/>
+  <code>0.1.1-alpha</code> (Codename: <strong>Horizon</strong>) · Experimental Build · Maintained by <strong>DKLabs</strong><br/>
   Bundle ID: <code>space.dksocial.lomirium</code> · License: <code>GPL-2.0-or-later</code>
 </p>
 
@@ -17,6 +17,12 @@
   <a href="UPSTREAM.md">Upstream Credits</a> ·
   <a href="CHECKPOINT.md">Checkpoint</a>
 </p>
+
+## 0.1.1 Alpha — Horizon Hotfix
+
+The 0.1.1 build is under test. Both the app and system image change. Back up the stopped guest before importing the new EROFS. The automatic profile uses two vCPUs, up to 3072 MiB and the interpreter. Ubuntu receives DHCP over virtual Ethernet through the iPhone’s active route, which may include cellular data.
+
+See the [hotfix report](HORIZON-HOTFIX.md) before installing. The older test results below refer to 0.1.0. A compositor or spinner alone does not establish a working session.
 
 ---
 

@@ -25,8 +25,11 @@ done
 
 # 2. Detect whether hardware 3D rendering (Virgl / renderD128) is available,
 #    or if software rendering fallback (llvmpipe) is required.
+if [ -w /sys/power/autosleep ]; then
+    echo off > /sys/power/autosleep || echo "cannot disable autosleep" >&2
+fi
 force_sw=0
-if grep -q 'toucharium.swrender=1' /proc/cmdline 2>/dev/null; then
+if [ -e /run/lomirium-software ] || grep -q 'toucharium.swrender=1' /proc/cmdline 2>/dev/null; then
     force_sw=1
 fi
 
@@ -34,8 +37,15 @@ renderer="unknown"
 if [ "$force_sw" = "1" ]; then
     renderer="llvmpipe (forced)"
 elif [ -e /dev/dri/renderD128 ]; then
-    # Check if virtio-gpu exposes 3D virgl capability via sysfs or render node.
-    renderer="virtio-gpu-virgl"
+    # A render node alone does not establish that the GBM driver works.
+    if timeout -k 2 15 env __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json \
+        eglinfo -B -p gbm -a gles > /run/lomirium-egl-probe.log 2>&1 &&
+        grep -Eq "EGL driver name: (virtio_gpu|virgl)" /run/lomirium-egl-probe.log; then
+        renderer="virtio-gpu-virgl"
+    else
+        force_sw=1
+        renderer="llvmpipe (GBM probe failed)"
+    fi
 elif [ -e /dev/dri/card0 ]; then
     # 2D KMS-only virtio-gpu (e.g. non-GL QEMU or iOS Simulator software GPU):
     # Mesa KMS works directly with llvmpipe.
@@ -54,14 +64,21 @@ if [ "$force_sw" = "1" ]; then
 LIBGL_ALWAYS_SOFTWARE=1
 GALLIUM_DRIVER=llvmpipe
 MESA_LOADER_DRIVER_OVERRIDE=kms_swrast
-QT_QUICK_BACKEND=
+LP_NUM_THREADS=2
 EOF
 else
     cat > /run/toucharium-graphics.env <<'EOF'
 # Hardware Virtio-GPU / Virgl / KosmicKrisp acceleration enabled
 EOF
 fi
+cat >> /run/toucharium-graphics.env <<'EOF'
+__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+LOMIRI_PLATFORM_API_BACKEND=desktop
+GLIBC_TUNABLES=glibc.rtld.optional_static_tls=16384
+EOF
 chmod 0644 /run/toucharium-graphics.env
+
+[ "${1:-}" != graphics ] || exit 0
 
 # 3. Ensure phablet home directories exist on fresh persistent overlays and
 #    non-destructively seed default Toucharium dark theme files from /etc/skel

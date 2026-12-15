@@ -94,8 +94,8 @@ grow_ext4_device()
 {
 	device=$1
 	name=$2
-	case "$(blkid "$device" 2>/dev/null)" in
-	*TYPE=\"ext4\"*) ;;
+	case "${3:-$(blkid "$device" 2>/dev/null)}" in
+	verified|*TYPE=\"ext4\"*) ;;
 	*)
 		echo "UML_BOOT_GROW_SKIP:not-ext4:$device"
 		return
@@ -208,20 +208,19 @@ mount_overlay_root()
 		case "$(blkid "$upper_device" 2>/dev/null)" in
 		*TYPE=\"ext4\"*) has_ext4=1 ;;
 		esac
-		if [ "$has_ext4" = 0 ] && dumpe2fs -h "$upper_device" 2>/dev/null | grep -qi "0xEF53"; then
+		if [ "$has_ext4" = 0 ] && dumpe2fs -h "$upper_device" >/dev/null 2>&1; then
 			has_ext4=1
 		fi
 		if [ "$has_ext4" = 1 ]; then
 			echo "UML_BOOT_PERSIST_CHECK:$upper_device"
 			e2fsck -p "$upper_device"
 			fsck_status=$?
-			if [ "$fsck_status" -ge 4 ]; then
-				echo "UML_BOOT_PERSIST_REPAIR:$upper_device:status=$fsck_status"
-				e2fsck -y "$upper_device" || \
-					echo "UML_BOOT_PERSIST_WARN:e2fsck-status=$?:$upper_device"
-			fi
-			[ "$grow" = 0 ] || grow_ext4_device "$upper_device" "${upper_device##*/}"
+			[ "$fsck_status" -le 1 ] || fail "persistent e2fsck status $fsck_status"
+			[ "$grow" = 0 ] || grow_ext4_device "$upper_device" "${upper_device##*/}" verified
 		else
+			# Only a freshly provisioned image carries this one-use header.
+			IFS= read -r -n 20 marker < "$upper_device" || fail "unknown disk"
+			[ "$marker" = LOMIRIUM-NEW-DISK-1 ] || fail "unrecognized persistent disk, refusing format"
 			echo "UML_BOOT_PERSIST_FORMAT:$upper_device"
 			mkfs.ext4 -F -q -m 0 -L lomirium-data \
 				-E nodiscard,lazy_itable_init=1,lazy_journal_init=1 \
@@ -274,8 +273,15 @@ install_payload()
 
 read_parameters
 [ -e /proc/mounts ] || mount -t proc proc /proc || fail "cannot mount proc"
-grep -q ' /dev devtmpfs ' /proc/mounts || mount -t devtmpfs devtmpfs /dev || fail "cannot mount devtmpfs"
-grep -q ' /sys sysfs ' /proc/mounts || mount -t sysfs sysfs /sys || fail "cannot mount sysfs"
+mounted()
+{
+	while read -r source point type rest; do
+		[ "$point" != "$1" ] || [ "$type" != "$2" ] || return 0
+	done < /proc/mounts
+	return 1
+}
+mounted /dev devtmpfs || mount -t devtmpfs devtmpfs /dev || fail "cannot mount devtmpfs"
+mounted /sys sysfs || mount -t sysfs sysfs /sys || fail "cannot mount sysfs"
 wait_for_device "$root"
 case "$upper" in
 none) mount_direct_root ;;

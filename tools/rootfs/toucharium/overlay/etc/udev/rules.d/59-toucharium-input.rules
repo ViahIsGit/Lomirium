@@ -5,7 +5,7 @@ ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Kernar
 ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Kernarium Hardware Keyboard", ENV{ID_INPUT}="1", ENV{ID_INPUT_KEYBOARD}="1", GROUP="input", MODE="0660"
 ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Kernarium Mouse", ENV{ID_INPUT}="1", ENV{ID_INPUT_MOUSE}="1", GROUP="input", MODE="0660"
 ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Kernarium Pointer", ENV{ID_INPUT}="1", ENV{ID_INPUT_MOUSE}="1", GROUP="input", MODE="0660"
-ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="*Virtio*Tablet*", ENV{ID_INPUT}="1", ENV{ID_INPUT_TOUCHSCREEN}="1", GROUP="input", MODE="0660"
+ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="*Virtio*Tablet*", ENV{ID_INPUT}="1", ENV{ID_INPUT_MOUSE}="1", GROUP="input", MODE="0660"
 ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="*Virtio*Multitouch*", ENV{ID_INPUT}="1", ENV{ID_INPUT_TOUCHSCREEN}="1", GROUP="input", MODE="0660"
 ACTION=="add|change", SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="*Virtio*Keyboard*", ENV{ID_INPUT}="1", ENV{ID_INPUT_KEYBOARD}="1", GROUP="input", MODE="0660"
 

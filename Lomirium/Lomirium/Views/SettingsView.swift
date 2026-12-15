@@ -11,6 +11,7 @@ struct SettingsView: View {
     @Bindable var controller: LomiriumRuntimeController
     @Environment(\.dismiss) private var dismiss
 
+    @AppStorage("LomiriumPresentationFPS") private var presentationFPS = 0
     @State private var showImportPicker = false
     @State private var showFactoryResetAlert = false
     @State private var resetPhraseInput = ""
@@ -231,6 +232,13 @@ struct SettingsView: View {
                 }
             ))
 
+            Picker("Presentation limit", selection: $presentationFPS) {
+                Text("Automatic").tag(0)
+                ForEach([24, 30, 60], id: \.self) { fps in
+                    Text("\(fps) FPS").tag(fps)
+                }
+            }
+
             Toggle("Show Live FPS & Memory HUD", isOn: $controller.showPerformanceHUD)
         } header: {
             Label("Display", systemImage: "display")
@@ -414,7 +422,7 @@ struct SettingsView: View {
         } header: {
             Label("Network", systemImage: "network")
         } footer: {
-            Text("Guest apps share iOS connectivity via Kernarium's user-mode SLiRP network stack without VPN profiles or root privileges. Cellular modem, GPS, camera, and telephony hardware are not exposed and do not block boot.")
+            Text("Ubuntu connects automatically through virtual Ethernet. It uses the iPhone’s current connection, including cellular data when iOS switches away from Wi-Fi.")
         }
     }
 

@@ -189,7 +189,7 @@ public struct ConsoleLogBuffer: Sendable {
             trailingFragment = ""
         }
         if !parts.isEmpty {
-            lines.append(contentsOf: parts)
+            lines.append(contentsOf: parts.map(Self.plainText))
             if lines.count > maxLines {
                 lines.removeFirst(lines.count - maxLines)
             }
@@ -201,10 +201,18 @@ public struct ConsoleLogBuffer: Sendable {
         trailingFragment = ""
     }
 
+    // Strip CSI style controls and OSC titles/hyperlinks, including split reads.
+    private static func plainText(_ text: String) -> String {
+        guard text.contains("\u{1B}") else { return text }
+        return text.replacingOccurrences(
+            of: #"\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1B]*(?:\x07|\x1B\\)|[@-Z\\-_])"#,
+            with: "", options: .regularExpression)
+    }
+
     public var fullText: String {
         if trailingFragment.isEmpty {
             return lines.joined(separator: "\n")
         }
-        return (lines + [trailingFragment]).joined(separator: "\n")
+        return (lines + [Self.plainText(trailingFragment)]).joined(separator: "\n")
     }
 }

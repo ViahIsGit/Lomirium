@@ -268,7 +268,7 @@ TOUCHARIUM_UT_PKGS=(
     morph-webapp-container-qt6
     deviceinfo-tools
     deviceinfo-extras
-    repowerd
+    repowerd fscrypt
     click
     click-service
     click-apparmor
@@ -409,9 +409,10 @@ chown -R 32011:32011 /home/phablet
 
 echo "=== [6/8] Installing Toucharium mainline overlay, persistent branding & virtual hardware services ==="
 rsync -aK "$SCRIPT_DIR/overlay/" "$ROOTFS/"
+python3 "$SCRIPT_DIR/patch-session.py" "$ROOTFS"
 chmod 0755 "$ROOTFS/usr/local/bin/toucharium-agent" "$ROOTFS/usr/local/libexec/toucharium-device-init"
 
-# Apply persistent Lomirium OS branding (Horizon — 0.1.0 Alpha by DKLabs)
+# Apply persistent Lomirium OS branding (Horizon — 0.1.1 Alpha by DKLabs)
 bash "$SCRIPT_DIR/apply-branding.sh" --root "$ROOTFS"
 
 # Build and install Mir GBM compatibility shim (GPL-2.0-or-later)
@@ -429,6 +430,12 @@ if [ -f "$SCRIPT_DIR/gpu-compat/mir_gpu_compat.c" ]; then
 fi
 
 run_in_rootfs '
+chmod 0600 /etc/NetworkManager/system-connections/lomirium.nmconnection || exit 1
+chmod 0755 /usr/libexec/lomirium-configure-* || exit 1
+test -s /etc/fscrypt.conf || fscrypt setup --quiet || exit 1
+test -s /etc/fscrypt.conf || exit 1
+test -s /usr/share/glvnd/egl_vendor.d/50_mesa.json || exit 1
+test -s /usr/lib/aarch64-linux-gnu/qt5/plugins/platforms/libqpa-mir1server.so || exit 1
 # Enable Toucharium services
 systemctl enable toucharium-device-init.service || true
 systemctl enable toucharium-agent.service || true
@@ -481,7 +488,7 @@ out_dir = pathlib.Path(sys.argv[2])
 out_dir.mkdir(parents=True, exist_ok=True)
 
 BASE = "https://open-store.io/api/v4/apps"
-UA = {"User-Agent": "Lomirium-RootFS-Builder/0.1.0-alpha"}
+UA = {"User-Agent": "Lomirium-RootFS-Builder/0.1.1-alpha"}
 for app_id in [c.strip() for c in clicks_list if c.strip() and not c.startswith("#")]:
     try:
         req = urllib.request.Request(f"{BASE}/{app_id}", headers=UA)

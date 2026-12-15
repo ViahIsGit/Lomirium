@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Lomirium — Ubuntu Touch on iOS. Free and open source.</strong><br/>
-  Versão <code>0.1.0-alpha</code> (Codename: <strong>Horizon</strong>) · Build Experimental · Mantido pela <strong>DKLabs</strong><br/>
+  Versão <code>0.1.1-alpha</code> (Codename: <strong>Horizon</strong>) · Build Experimental · Mantido pela <strong>DKLabs</strong><br/>
   Bundle ID: <code>space.dksocial.lomirium</code> · Hostname: <code>lomirium</code> · Licença: <code>GPL-2.0-or-later</code>
 </p>
 
@@ -19,6 +19,12 @@
   <a href="UPSTREAM.md">Créditos Upstream</a> ·
   <a href="CHECKPOINT.md">Checkpoint</a>
 </p>
+
+## 0.1.1 Alpha — Horizon Hotfix
+
+A versão 0.1.1 está em teste. O aplicativo e a imagem mudaram. Com a máquina desligada, faça um backup antes de importar a nova EROFS. O perfil padrão usa duas vCPUs, até 3072 MiB e o interpretador. O Ubuntu recebe IP por DHCP via Ethernet virtual pela conexão ativa do iPhone, que pode incluir dados móveis.
+
+Consulte o [relatório do hotfix](HORIZON-HOTFIX.md) antes de instalar. Os resultados antigos abaixo são da 0.1.0. A presença do compositor ou do spinner não comprova uma sessão funcional.
 
 ---
 
@@ -136,6 +142,6 @@ O projeto preserva integralmente os avisos de copyright e baseia-se nos seguinte
 ---
 
 <p align="center">
-  <strong>Lomirium 0.1.0 Alpha — Horizon</strong><br/>
+  <strong>Lomirium 0.1.1 Alpha — Horizon Hotfix</strong><br/>
   Made by DKLabs · Powered by open source.
 </p>

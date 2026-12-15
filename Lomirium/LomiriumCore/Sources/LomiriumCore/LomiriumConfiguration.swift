@@ -187,8 +187,8 @@ public struct LomiriumMachineConfiguration: Codable, Sendable, Equatable {
 
     public init(
         preset: PerformancePreset = .balanced,
-        guestMemoryMiB: UInt32 = 2048,
-        vcpuCount: UInt32 = 4,
+        guestMemoryMiB: UInt32 = 3072,
+        vcpuCount: UInt32 = 2,
         virtualDiskGiB: UInt32 = defaultDiskGiB,
         resolutionMode: DisplayResolutionMode = .adaptive,
         autoResizeDisplay: Bool = true,
@@ -233,8 +233,8 @@ public struct LomiriumMachineConfiguration: Codable, Sendable, Equatable {
             vcpuCount = limits.clampVCPUCount(max(2, limits.defaultVCPUCount / 2))
             resolutionMode = .adaptive
         case .balanced:
-            guestMemoryMiB = limits.clampMemoryMiB(limits.defaultMemoryMiB)
-            vcpuCount = limits.clampVCPUCount(limits.defaultVCPUCount)
+            guestMemoryMiB = limits.clampMemoryMiB(3072)
+            vcpuCount = limits.clampVCPUCount(2)
             resolutionMode = .adaptive
         case .performance:
             guestMemoryMiB = limits.clampMemoryMiB(limits.conservativeMemoryMiB)

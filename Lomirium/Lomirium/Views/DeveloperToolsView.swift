@@ -112,7 +112,10 @@ struct DeveloperToolsView: View {
                 .buttonStyle(.bordered)
                 Spacer()
                 Button("Refresh Export") {
-                    exportFileURL = controller.exportDiagnosticsReportURL()
+                    Task {
+                        if controller.sessionState.isActive { await controller.collectBootLogs() }
+                        exportFileURL = controller.exportDiagnosticsReportURL()
+                    }
                 }
                 .font(.caption)
                 .buttonStyle(.bordered)
@@ -140,6 +143,7 @@ struct DeveloperToolsView: View {
                 .disabled(!controller.sessionState.isActive)
 
                 if let diag = controller.guestDiagnostics {
+                    LabeledContent("Virtual network", value: diag.ipv4?.joined(separator: ", ") ?? "Unknown")
                     LabeledContent("Kernel", value: "\(diag.kernel) (\(diag.arch))")
                     LabeledContent("Active Renderer", value: diag.renderer)
                     LabeledContent("DRM Nodes", value: diag.driNodes.isEmpty ? "None" : diag.driNodes.joined(separator: ", "))
@@ -168,6 +172,19 @@ struct DeveloperToolsView: View {
     private var recoveryView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                if controller.sessionState.isActive {
+                    ForEach(["display", "session", "software", "automatic"], id: \.self) { action in
+                        Button(["display": "Restart LightDM", "session": "Restart Lomiri",
+                                "software": "Use Mesa software rendering",
+                                "automatic": "Restore automatic graphics"][action] ?? action) {
+                            Task {
+                                do { _ = try await controller.guestBridge.send(.recover(action)) }
+                                catch { controller.bannerMessage = error.localizedDescription }
+                            }
+                        }
+                    }
+                    Text("Changing graphics restarts the display and ends open apps. Settings last until reboot.")
+                }
                 Label("Recovery Mode Boot", systemImage: "wrench.and.screwdriver.fill")
                     .font(.headline)
                     .foregroundStyle(LomiriumTheme.accentOrange)

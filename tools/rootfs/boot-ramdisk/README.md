@@ -36,8 +36,8 @@ an unknown key is an error and `init` owns the values and defaults. The root is
 mounted one of four ways: `tmpfs` (the default) puts a throwaway tmpfs
 overlay above the read-only image, which Kernarium uses for every Linux
 desktop; `ext4` is the same overlay on a device `/init` formats afresh, so its
-previous contents are lost; `ext4-persist` formats the upper device once on
-first boot and preserves it across reboots with automatic `e2fsck` recovery and
+previous contents are lost; `ext4-persist` formats only disks marked by the creator with an initial
+`LOMIRIUM-NEW-DISK-1` line. It rejects unidentified disks and preserves existing ext4 across reboots with automatic `e2fsck` recovery and
 optional `UML_BOOT_GROW=1` online-safe offline `resize2fs` (used by Toucharium);
 `none` makes the image itself the read-write root, as a starter disk or a
 one-image machine uses it.

@@ -22,7 +22,7 @@ on:
       release_tag:
         description: "GitHub Release tag to attach the built IPA & checksums"
         type: string
-        default: "v0.1.0-alpha"
+        default: "v0.1.1-alpha"
 
 permissions:
   contents: write
@@ -396,8 +396,8 @@ jobs:
           done
 
           cp -R "$APP_BUNDLE" .build/ipa-staging/Payload/Lomirium.app
-          (cd .build/ipa-staging && zip -qry "../release/Lomirium-0.1.0-alpha.ipa" Payload)
-          (cd .build/release && shasum -a 256 Lomirium-0.1.0-alpha.ipa > SHA256SUMS.ios)
+          (cd .build/ipa-staging && zip -qry "../release/Lomirium-0.1.1-alpha.ipa" Payload)
+          (cd .build/release && shasum -a 256 Lomirium-0.1.1-alpha.ipa > SHA256SUMS.ios)
           ls -lh .build/release/
           cat .build/release/SHA256SUMS.ios
 
@@ -411,18 +411,19 @@ jobs:
         with:
           name: lomirium-ios-ipa
           path: |
-            .build/release/Lomirium-0.1.0-alpha.ipa
+            .build/release/Lomirium-0.1.1-alpha.ipa
             .build/release/SHA256SUMS.ios
           retention-days: 30
 
-      - name: Attach IPA & checksums to GitHub Release v0.1.0-alpha
+      - name: Attach IPA & checksums to GitHub Release v0.1.1-alpha
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.0-alpha' }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.1-alpha' }}
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" \
-              .build/release/Lomirium-0.1.0-alpha.ipa \
+              .build/release/Lomirium-0.1.1-alpha.ipa \
               .build/release/SHA256SUMS.ios \
               --clobber
           fi

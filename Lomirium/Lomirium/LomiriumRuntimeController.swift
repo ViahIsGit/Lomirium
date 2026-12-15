@@ -123,6 +123,8 @@ final class LomiriumRuntimeController {
     var sessionRecordSummary: String?
     var lastPreviewImage: UIImage?
     var telemetry: TelemetrySnapshot = .idle
+    private var bootToken = UUID()
+    private var bootLogs: String?
     var guestDiagnostics: GuestDiagnosticsSnapshot?
     var consoleBuffer = ConsoleLogBuffer(maxLines: 4000)
     var microphoneAccessGranted = false
@@ -503,6 +505,7 @@ final class LomiriumRuntimeController {
     }
 
     func startUbuntuTouch(recoveryMode: Bool = false) {
+        guard !isStorageOperationBusy else { return }
         guard !sessionState.isActive else {
             showGuestSession = true
             return
@@ -555,6 +558,10 @@ final class LomiriumRuntimeController {
         }
 
         launchScheduled = false
+        bootToken = UUID()
+        guestDiagnostics = nil
+        bootLogs = nil
+        consoleBuffer.clear()
         sessionState = .booting
         showGuestSession = true
         consoleBuffer.append(
@@ -591,7 +598,23 @@ final class LomiriumRuntimeController {
             return
         }
 
-        let overlayURL = storage.userDataDiskURL
+        let overlayURL: URL
+        if configuration.persistentStorageEnabled {
+            overlayURL = storage.userDataDiskURL
+        } else {
+            // Kernarium formats the ephemeral upper at each launch.
+            overlayURL = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            do {
+                try Data().write(to: overlayURL, options: .withoutOverwriting)
+                let file = try FileHandle(forWritingTo: overlayURL)
+                defer { try? file.close() }
+                try file.truncate(atOffset: UInt64(configuration.virtualDiskGiB) << 30)
+            } catch {
+                launchScheduled = false
+                sessionState = .failed(error.localizedDescription)
+                return
+            }
+        }
         let sessionRecordURL = storage.sessionRecordURL
         let launchMemSet = kernarium_runtime_loader_launch_memory_set()
         let configSnapshot = configuration.clamped(to: hostLimits)
@@ -670,6 +693,9 @@ final class LomiriumRuntimeController {
                 }
             }
 
+            if !configSnapshot.persistentStorageEnabled {
+                try? FileManager.default.removeItem(at: overlayURL)
+            }
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.handleGuestExit(status: exitCode)
@@ -731,37 +757,46 @@ final class LomiriumRuntimeController {
     }
 
     func stopUbuntuTouch() {
-        guard sessionState.isActive else { return }
-        triggerHaptic()
-        restartPending = false
-        sessionState = .stopping
-        consoleBuffer.append("\n[Lomirium] Syncing guest storage and shutting down cleanly...\n")
-        Task.detached(priority: .userInitiated) { [guestBridge] in
-            // First try graceful systemd poweroff via toucharium-agent
-            try? await guestBridge.requestPoweroff()
-            var settle = kernarium_runtime_settle()
-            settle.struct_size = UInt32(MemoryLayout<kernarium_runtime_settle>.size)
-            _ = kernarium_runtime_loader_sync(&settle)
-            kernarium_runtime_loader_request_stop()
-        }
+        shutdown(restart: false)
     }
 
     func restartUbuntuTouch() {
-        guard sessionState.isActive else {
-            startUbuntuTouch()
+        if sessionState.isActive { shutdown(restart: true) }
+        else { startUbuntuTouch() }
+    }
+
+    private func shutdown(restart: Bool) {
+        guard sessionState.isActive, sessionState != .stopping else { return }
+        triggerHaptic()
+        if !isVMThreadRunning {
+            sessionState = .stopped
+            launchScheduled = false
+            showGuestSession = false
+            if restart { startUbuntuTouch() }
             return
         }
-        triggerHaptic()
-        restartPending = true
+        restartPending = restart
         sessionState = .stopping
-        consoleBuffer.append("\n[Lomirium] Restarting Ubuntu Touch...\n")
-        Task.detached(priority: .userInitiated) { [guestBridge] in
+        let token = bootToken
+        consoleBuffer.append("\n[Lomirium] Waiting for guest poweroff...\n")
+        Task { [weak self, guestBridge] in
             do {
-                try await guestBridge.requestReboot()
+                // The exit callback starts the next boot only after this one exits.
+                try await guestBridge.requestPoweroff()
+                try await Task.sleep(for: .seconds(90))
             } catch {
+                guard let self, self.bootToken == token, self.sessionState == .stopping else { return }
+                self.consoleBuffer.append("[Lomirium] Agent unavailable: \(error.localizedDescription)\n")
+            }
+            guard let self, self.bootToken == token, self.sessionState == .stopping,
+                  self.isVMThreadRunning else { return }
+            self.consoleBuffer.append("[Lomirium] Guest did not exit. Requesting runtime sync and stop.\n")
+            await Task.detached(priority: .userInitiated) {
                 var settle = kernarium_runtime_settle()
                 settle.struct_size = UInt32(MemoryLayout<kernarium_runtime_settle>.size)
                 _ = kernarium_runtime_loader_sync(&settle)
+            }.value
+            if self.bootToken == token && self.isVMThreadRunning && self.sessionState == .stopping {
                 kernarium_runtime_loader_request_stop()
             }
         }
@@ -885,7 +920,10 @@ final class LomiriumRuntimeController {
 
     func refreshGuestDiagnostics() async {
         do {
-            guestDiagnostics = try await guestBridge.fetchDiagnostics()
+            let token = bootToken
+            let snapshot = try await guestBridge.fetchDiagnostics()
+            guard token == bootToken else { return }
+            guestDiagnostics = snapshot
         } catch {
             bannerMessage = error.localizedDescription
         }
@@ -945,6 +983,7 @@ final class LomiriumRuntimeController {
     }
 
     func importLocalImage(from url: URL) throws {
+        guard !sessionState.isActive else { return }
         let accessed = url.startAccessingSecurityScopedResource()
         defer { if accessed { url.stopAccessingSecurityScopedResource() } }
         let meta = try storage.importCompatibleRootFS(from: url)
@@ -955,7 +994,7 @@ final class LomiriumRuntimeController {
     /// Runs multi-gigabyte image copy and streaming SHA-256 verification off the main actor
     /// to keep iOS UI responsive and avoid Watchdog termination.
     func importLocalImageAsync(from url: URL) async throws {
-        guard !isStorageOperationBusy else { return }
+        guard !sessionState.isActive, !isStorageOperationBusy else { return }
         isStorageOperationBusy = true
         defer { isStorageOperationBusy = false }
 
@@ -1035,6 +1074,16 @@ final class LomiriumRuntimeController {
         presentSheet(.setupWizard)
     }
 
+    func collectBootLogs() async {
+        let token = bootToken
+        do {
+            let response = try await guestBridge.send(.bootLogs())
+            if token == bootToken { bootLogs = response.text }
+        } catch {
+            if token == bootToken { bootLogs = error.localizedDescription }
+        }
+    }
+
     func exportDiagnosticsReportURL() -> URL? {
         try? storage.ensureDirectories()
         let file = storage.logsDirectory.appendingPathComponent("lomirium-diagnostics-latest.txt")
@@ -1051,7 +1100,7 @@ final class LomiriumRuntimeController {
         RootFS Path: \(storage.activeRootFSURL()?.path ?? "None")
         Overlay Path: \(storage.userDataDiskURL.path)
         Installed OS: \(installedSystem?.displayName ?? "None") (\(installedSystem?.version ?? "-"))
-        Last Session Record: \(sessionRecordSummary ?? "None")
+        Previous or completed session record: \(sessionRecordSummary ?? "None")
 
         --- Kernel & Serial Console Log ---
         \(consoleBuffer.fullText)
@@ -1067,7 +1116,9 @@ final class LomiriumRuntimeController {
             Services: \(diag.services.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: ", "))
             """
         }
-        try? report.write(to: file, atomically: true, encoding: .utf8)
+        report += "\nBoot logs (journal up to 2.5 MB, last 400 KB per file)\n" + (bootLogs ?? "Not collected")
+        do { try report.write(to: file, atomically: true, encoding: .utf8) }
+        catch { return nil }
         return file
     }
 

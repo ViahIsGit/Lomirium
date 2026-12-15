@@ -2,6 +2,14 @@
 
 All notable changes to **Lomirium** by DKLabs are documented in this file.
 
+## [0.1.1-alpha] — Horizon Hotfix
+
+- Select Mesa EGL in the system compositor and nested Mir session. Reserve TLS for Android compatibility probes in the user session.
+- Bound virtual input retries and retain native pointer handling for QEMU tablets.
+- Protect existing overlays, isolate ephemeral storage and request a clean systemd shutdown.
+- Simplify Home, add recovery actions, boot diagnostics and virtual network status.
+- See [validation and remaining limitations](HORIZON-HOTFIX.md).
+
 ## [0.1.0-alpha] — Horizon (2026-12-15)
 
 ### Identity & Branding

@@ -49,7 +49,7 @@ actor LomiriumGuestBridge {
         }
         defer { _ = Darwin.close(fd) }
 
-        var timeout = timeval(tv_sec: 5, tv_usec: 0)
+        var timeout = timeval(tv_sec: request.cmd == "boot_logs" ? 90 : 30, tv_usec: 0)
         _ = setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
         _ = setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size))
 
@@ -79,7 +79,7 @@ actor LomiriumGuestBridge {
                 throw GuestBridgeError.ioFailed("read failed (errno \(errno))")
             }
             responseData.append(chunk, count: count)
-            if responseData.contains(0x0A) {
+            if chunk.prefix(count).contains(0x0A) {
                 break
             }
         }

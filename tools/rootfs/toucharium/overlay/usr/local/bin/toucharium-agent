@@ -165,8 +165,9 @@ def _handle_ping() -> dict[str, Any]:
         pass
     return {
         "ok": True,
+        "pong": True,
         "agent": "toucharium-agent",
-        "version": "0.1.0-alpha",
+        "version": "0.1.1-alpha",
         "codename": "Horizon",
         "os": os_release.get("PRETTY_NAME", "Ubuntu Touch 24.04-2.x"),
         "kernel": platform.release(),
@@ -181,6 +182,9 @@ def _handle_diagnostics() -> dict[str, Any]:
     mem = _meminfo_kb()
     disk = shutil.disk_usage("/")
     units = [
+        "lomirium-input.service",
+        "systemd-logind.service",
+        "repowerd.service",
         "dbus.service",
         "systemd-udevd.service",
         "NetworkManager.service",
@@ -191,6 +195,13 @@ def _handle_diagnostics() -> dict[str, Any]:
     renderer = _read_text("/run/toucharium-renderer") or "unknown"
     return {
         "ok": True,
+        "diagnostics": {
+            "kernel": platform.release(), "arch": platform.machine(),
+            "renderer": renderer, "dri_nodes": _drm_devices(),
+            "input_devices": _input_devices(), "services": unit_states,
+            "ipv4": _ipv4_addresses(), "bootID": _read_text("/proc/sys/kernel/random/boot_id").strip(),
+            "mem_total_kb": mem.get("MemTotal"), "mem_available_kb": mem.get("MemAvailable"),
+        },
         "ping": _handle_ping(),
         "units": unit_states,
         "drm_devices": _drm_devices(),
@@ -278,12 +289,60 @@ def _handle_write_file(req: dict[str, Any]) -> dict[str, Any]:
 
 def _handle_power(action: str) -> dict[str, Any]:
     cmd = ["systemctl", "poweroff"] if action == "poweroff" else ["systemctl", "reboot"]
-    threading.Timer(0.3, lambda: subprocess.run(cmd, check=False)).start()
+    def shutdown():
+        os.sync()
+        subprocess.run(cmd, check=True)
+    threading.Timer(0.3, shutdown).start()
     return {"ok": True, "scheduled": action}
 
 
 def _dispatch(req: dict[str, Any]) -> dict[str, Any]:
-    op = req.get("op")
+    op = req.get("op") or req.get("cmd")
+    if op == "boot_logs":
+        # Limit memory and avoid following user-controlled paths as root.
+        sections = ["Boot " + _read_text("/proc/sys/kernel/random/boot_id").strip()]
+        for command in (["systemctl", "list-jobs", "--no-pager"],
+                        ["systemctl", "--failed", "--no-pager"],
+                        ["journalctl", "-b", "--no-pager", "-o", "short-monotonic"]):
+            sections.append(" ".join(command))
+            with subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as proc:
+                try:
+                    data = proc.stdout.read(2500001)
+                    if len(data) > 2500000:
+                        proc.kill()
+                        data += b"\n[truncated]"
+                    sections.append(data.decode(errors="replace"))
+                finally:
+                    if proc.poll() is None:
+                        proc.kill()
+        for name in ("lightdm.log", "seat0-greeter.log", "unity-system-compositor.log",
+                     "seat0-session.log", ".xsession-errors"):
+            path = "/home/phablet/" + name if name.startswith(".") else "/var/log/lightdm/" + name
+            sections.append(path + " (may include earlier sessions)")
+            command = ["tail", "-c", "400000", "--", path]
+            if name.startswith("."):
+                result = _run_as_phablet(command)
+            else:
+                result = subprocess.run(command, capture_output=True, timeout=5)
+            sections.append((result.stdout + result.stderr).decode(errors="replace"))
+        return {"ok": True, "text": "\n".join(sections)}
+    if op == "recover":
+        action = req.get("text")
+        if action == "session":
+            result = _run_as_phablet(["systemctl", "--user", "--no-block", "restart",
+                                      "lomiri-full-greeter.service"])
+            return {"ok": result.returncode == 0, "error": result.stderr.decode(errors="replace")}
+        if action in ("software", "automatic"):
+            flag = pathlib.Path("/run/lomirium-software")
+            if action == "software":
+                flag.touch()
+            else:
+                flag.unlink(missing_ok=True)
+            subprocess.run(["/usr/local/libexec/toucharium-device-init", "graphics"], check=True, timeout=23)
+        elif action != "display":
+            return {"ok": False, "error": "unknown recovery action"}
+        subprocess.run(["systemctl", "--no-block", "restart", "lightdm.service"], check=True, timeout=10)
+        return {"ok": True}
     if op == "ping":
         return _handle_ping()
     if op == "diagnostics":

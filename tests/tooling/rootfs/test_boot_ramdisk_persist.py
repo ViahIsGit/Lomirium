@@ -63,6 +63,36 @@ class BootRamdiskPersistTests(unittest.TestCase):
         self.assertIn("upper_device=/dev/ubdb", result.stdout)
         self.assertIn("grow=1", result.stdout)
 
+    def test_persistent_format_requires_new_disk_header(self) -> None:
+        source = INIT_SCRIPT.read_text()
+        body = source.split("ext4-persist)\n\t\twait_for_device", 1)[1].split("mount -t ext4", 1)[0]
+        body = body[body.index("has_ext4=0"):]
+        harness = """
+upper_device=$1
+grow=0
+fail() { echo "$*"; exit 1; }
+blkid() { return 1; }
+dumpe2fs() { return "$probe"; }
+e2fsck() { return "$fsck"; }
+mkfs.ext4() { echo FORMAT; }
+"""
+        for header, probe, fsck, status, formatted in (
+            (b"LOMIRIUM-NEW-DISK-1\n", 1, 0, 0, True),
+            (b"unknown disk contents" * 10, 1, 0, 1, False),
+            (b"existing", 0, 1, 0, False),
+            (b"damaged", 0, 4, 1, False),
+        ):
+            with self.subTest(header=header), tempfile.NamedTemporaryFile() as image:
+                image.write(header)
+                image.flush()
+                run = subprocess.run(
+                    ["bash", "-c", harness + "\nprobe=$2; fsck=$3\n" + body,
+                     "test", image.name, str(probe), str(fsck)],
+                    capture_output=True, text=True, timeout=3,
+                )
+                self.assertEqual(run.returncode, status, run.stderr)
+                self.assertEqual("FORMAT" in run.stdout.splitlines(), formatted)
+
     def test_ext4_persist_requires_device(self) -> None:
         result = extract_read_parameters_harness(
             "UML_BOOT_UPPER=ext4-persist\n"

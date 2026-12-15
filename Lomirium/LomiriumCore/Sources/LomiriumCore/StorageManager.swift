@@ -159,10 +159,14 @@ public struct LomiriumStorageManager: Sendable {
             return target
         }
         let targetBytes = Int64(max(LomiriumMachineConfiguration.minimumDiskGiB, sizeGiB)) * Self.bytesPerGiB
-        fm.createFile(atPath: target.path, contents: nil)
-        let handle = try FileHandle(forWritingTo: target)
-        defer { try? handle.close() }
+        let staging = disksDirectory.appendingPathComponent(UUID().uuidString)
+        try Data("LOMIRIUM-NEW-DISK-1\n".utf8).write(to: staging, options: .withoutOverwriting)
+        defer { try? fm.removeItem(at: staging) }
+        let handle = try FileHandle(forWritingTo: staging)
         try handle.truncate(atOffset: UInt64(targetBytes))
+        try handle.synchronize()
+        try handle.close()
+        try fm.moveItem(at: staging, to: target)
         return target
     }
 

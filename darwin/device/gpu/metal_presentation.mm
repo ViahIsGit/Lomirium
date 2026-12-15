@@ -739,7 +739,16 @@ struct MetalPresentationState final :
                         viewport);
                 }
                 [encoder endEncoding];
-                [buffer presentDrawable:drawable];
+#if TARGET_OS_IOS && !TARGET_OS_SIMULATOR
+                const NSInteger fps = [[NSUserDefaults standardUserDefaults]
+                    integerForKey:@"LomiriumPresentationFPS"];
+                if (fps == 24 || fps == 30 || fps == 60) {
+                    [buffer presentDrawable:drawable afterMinimumDuration:1.0 / fps];
+                } else
+#endif
+                {
+                    [buffer presentDrawable:drawable];
+                }
                 /* The device's Metal headers declare the drawable's presentation
                  * handler; the Simulator's do not. */
 #if TARGET_OS_IOS && !TARGET_OS_SIMULATOR

@@ -18,6 +18,8 @@ MATCH_DEVICES = (
     b"QEMU Virtio Tablet",
     b"Virtio Tablet",
     b"virtio-tablet",
+    b"Virtio Multitouch",
+    b"Virtio Touchscreen",
 )
 
 
@@ -80,7 +82,7 @@ def configure(socket: Path, deadline: float) -> None:
                 for index in range(mir.mir_input_config_device_count(configuration)):
                     device = mir.mir_input_config_get_mutable_device(configuration, index)
                     dev_name = mir.mir_input_device_get_name(device) or b""
-                    if not any(m in dev_name for m in MATCH_DEVICES):
+                    if not any(m.lower() in dev_name.lower() for m in MATCH_DEVICES):
                         continue
                     touchscreen = mir.mir_input_device_get_mutable_touchscreen_config(device)
                     if not touchscreen:
@@ -118,17 +120,26 @@ def main() -> int:
         Path("/run/mir_socket"),
         Path("/run/user") / str(pwd.getpwnam("phablet").pw_uid) / "mir_socket_trusted",
     ]
-    signal.alarm(135)
-    deadline = time.monotonic() + 120
+    names = [p.read_text().strip().lower() for p in Path("/sys/class/input").glob("event*/device/name")]
+    print(f"lomirium-input: kernel devices: {names}", flush=True)
+    if "qemu virtio tablet" in names and not any(
+        "touch" in name for name in names
+    ):
+        print("lomirium-input: absolute QEMU pointer, no touchscreen mapping applicable")
+        return 0
+    signal.alarm(65)
+    failures = 0
     try:
         for sock in sockets:
-            configure(sock, deadline)
-    except (OSError, RuntimeError) as error:
-        print(f"lomirium-input: {error}", file=sys.stderr)
-        return 1
+            try:
+                print(f"lomirium-input: probing {sock}", flush=True)
+                configure(sock, time.monotonic() + 30)
+            except (OSError, RuntimeError, AttributeError) as error:
+                print(f"lomirium-input: {sock}: {error}", file=sys.stderr)
+                failures += 1
     finally:
         signal.alarm(0)
-    return 0
+    return int(failures != 0)
 
 
 if __name__ == "__main__":
