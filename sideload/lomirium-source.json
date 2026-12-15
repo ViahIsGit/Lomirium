@@ -1,20 +1,20 @@
 {
   "name": "Lomirium by DKLabs",
   "subtitle": "Ubuntu Touch on iOS. Free and open source.",
-  "description": "Official open-source distribution feed for Lomirium (Horizon — 0.1.0 Alpha) by DKLabs, running real ARM64 Ubuntu Touch (Mir + Lomiri) locally and offline on iOS via the Kernarium User-Mode Linux runtime.",
+  "description": "Official open-source distribution feed for Lomirium (Horizon — 0.1.0 Alpha Experimental Build) by DKLabs, running real ARM64 Ubuntu Touch (Mir + Lomiri) locally and offline on iOS via the Kernarium User-Mode Linux runtime.",
   "identifier": "space.dksocial.lomirium.source",
-  "sourceURL": "https://raw.githubusercontent.com/DKLabs/Lomirium/main/sideload/lomirium-source.json",
-  "website": "https://github.com/DKLabs/Lomirium",
+  "sourceURL": "https://raw.githubusercontent.com/ViahIsGit/Lomirium/main/sideload/lomirium-source.json",
+  "website": "https://github.com/ViahIsGit/Lomirium",
   "tintColor": "#8B5CF6",
-  "iconURL": "https://raw.githubusercontent.com/DKLabs/Lomirium/main/sideload/lomirium.png",
+  "iconURL": "https://raw.githubusercontent.com/ViahIsGit/Lomirium/main/sideload/lomirium.png",
   "apps": [
     {
       "name": "Lomirium",
       "bundleIdentifier": "space.dksocial.lomirium",
       "developerName": "DKLabs",
       "subtitle": "Ubuntu Touch on iOS. Free and open source.",
-      "localizedDescription": "Run real ARM64 Ubuntu Touch (Lomirium OS 0.1.0 Alpha — Horizon) with systemd, D-Bus, Mir, and Lomiri locally on iOS without jailbreak. Uses the GPL-2.0-or-later Kernarium runtime, optional JIT (including StikDebug when authorized), and versioned offline EROFS rootfs downloads.",
-      "iconURL": "https://raw.githubusercontent.com/DKLabs/Lomirium/main/sideload/lomirium.png",
+      "localizedDescription": "Experimental Alpha: Run real ARM64 Ubuntu Touch (Lomirium OS 0.1.0 Alpha — Horizon) with systemd, D-Bus, Mir, and Lomiri locally on iOS without jailbreak or LiveContainer. Uses the GPL-2.0-or-later Kernarium runtime, optional JIT (including StikDebug when authorized), and versioned offline EROFS rootfs downloads. Graphical output is experimental and pending physical iPhone validation.",
+      "iconURL": "https://raw.githubusercontent.com/ViahIsGit/Lomirium/main/sideload/lomirium.png",
       "tintColor": "#8B5CF6",
       "category": "utilities",
       "versions": [
@@ -22,14 +22,15 @@
           "version": "0.1.0-alpha",
           "buildVersion": "1",
           "date": "2026-12-15",
-          "localizedDescription": "0.1.0 Alpha (Horizon): Initial open-source release with native SwiftUI OLED interface, automated EROFS rootfs setup wizard, SHA-256 verification, persistent ext4 overlay, and Lomirium OS persistent branding. Note: signed/unsigned IPA artifact is produced by the macOS Xcode GitHub Actions workflow (.github/workflows/build-ios.yml) once published to GitHub Releases.",
-          "downloadURL": "https://github.com/DKLabs/Lomirium/releases/download/v0.1.0-alpha/Lomirium-0.1.0-alpha.ipa",
+          "localizedDescription": "0.1.0 Alpha (Horizon — Experimental Build): Native SwiftUI OLED interface, automated EROFS rootfs setup wizard, SHA-256 verification, persistent ext4 overlay, kernel/Mir/Lomiri diagnostic console + log export, and Lomirium OS persistent branding. Graphical session is experimental pending physical iPhone 16 verification.",
+          "downloadURL": "https://github.com/ViahIsGit/Lomirium/releases/download/v0.1.0-alpha/Lomirium-0.1.0-alpha.ipa",
           "size": 0,
           "minOSVersion": "26.0"
         }
       ],
       "appPermissions": {
         "entitlements": [
+          "com.apple.developer.kernel.extended-virtual-addressing",
           "com.apple.developer.kernel.increased-memory-limit"
         ],
         "privacy": {
@@ -41,7 +42,7 @@
   ],
   "news": [
     {
-      "title": "Lomirium 0.1.0 Alpha (Horizon)",
+      "title": "Lomirium 0.1.0 Alpha (Horizon — Experimental)",
       "identifier": "lomirium-0.1.0-alpha-horizon",
       "caption": "Free and open-source Ubuntu Touch runtime for iOS ARM64 built on Kernarium.",
       "date": "2026-12-15",

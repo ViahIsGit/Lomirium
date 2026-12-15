@@ -83,6 +83,6 @@
 	<key>LomiriumDeveloper</key>
 	<string>DKLabs</string>
 	<key>LomiriumManifestURL</key>
-	<string>https://raw.githubusercontent.com/dklabs-space/Lomirium/main/manifests/rootfs-manifest.json</string>
+	<string>https://raw.githubusercontent.com/ViahIsGit/Lomirium/main/manifests/rootfs-manifest.json</string>
 </dict>
 </plist>

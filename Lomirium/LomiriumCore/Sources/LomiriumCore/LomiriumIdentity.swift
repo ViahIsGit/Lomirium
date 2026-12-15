@@ -20,7 +20,7 @@ public enum LomiriumIdentity: Sendable {
     public static let priorityDevice = "iPhone 16"
 
     /// Upstream repositories & pinned commits documented in UPSTREAM.md.
-    public static let intendedRepository = "https://github.com/DKLabs/Lomirium"
+    public static let intendedRepository = "https://github.com/ViahIsGit/Lomirium"
     public static let upstreamKernariumRepository = "https://github.com/imxieyi/Kernarium"
     public static let upstreamKernariumCommit = "66be6aed2249be376ee43760ae4b54e72cc95b9e"
     public static let upstreamTouchariumReferenceRepo = "https://github.com/kobewang126/Kernarium"
