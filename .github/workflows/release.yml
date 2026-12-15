@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+name: Package Toucharium Release Bundle
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version label"
+        default: "0.1.0-alpha"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  source-archive:
+    name: Package Clean Source Archive
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout Toucharium
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create clean Toucharium-Source.zip (git archive)
+        run: |
+          mkdir -p dist
+          git archive --format=zip --prefix=Toucharium/ -o dist/Toucharium-Source.zip HEAD
+          (cd dist && sha256sum Toucharium-Source.zip > SHA256SUMS.source)
+          ls -lh dist/
+
+      - name: Upload clean source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: toucharium-source-zip
+          path: |
+            dist/Toucharium-Source.zip
+            dist/SHA256SUMS.source
+          retention-days: 30

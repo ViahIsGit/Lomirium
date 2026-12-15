@@ -56,6 +56,8 @@ CMakeUserPresets.json
 /GuestHost/Config/Update.local.xcconfig
 /Andarium/Config/*.local.xcconfig
 /Andarium/Config/Local/
+/Toucharium/Config/*.local.xcconfig
+*.tar.zst
 
 # Per-line kernel source locations. The tracked examples document the required
 # format; real paths are host-specific and must name case-sensitive

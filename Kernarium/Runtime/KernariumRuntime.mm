@@ -1481,14 +1481,22 @@ std::string fbconFontArgument(uint32_t dotsPerInch)
  * overlay whose writable layer is a fresh ext4 filesystem on the overlay
  * disk, ubd1, and then the image's own init. Kernarium/README.md and
  * tools/rootfs/boot-ramdisk/README.md own the contract. */
-std::string bootParameters(bool ext4Image)
+std::string bootParameters(bool ext4Image, bool persistOverlay)
 {
     std::string parameters {"UML_BOOT_ROOT=/dev/ubda\nUML_BOOT_ROOT_TYPE="};
     parameters.append(ext4Image ? "ext4" : "erofs");
-    parameters.append(
-        "\nUML_BOOT_UPPER=ext4\n"
-        "UML_BOOT_UPPER_DEVICE=/dev/ubdb\n"
-        "UML_BOOT_ENTRY=/sbin/init\n");
+    if (persistOverlay) {
+        parameters.append(
+            "\nUML_BOOT_UPPER=ext4-persist\n"
+            "UML_BOOT_UPPER_DEVICE=/dev/ubdb\n"
+            "UML_BOOT_GROW=1\n"
+            "UML_BOOT_ENTRY=/sbin/init\n");
+    } else {
+        parameters.append(
+            "\nUML_BOOT_UPPER=ext4\n"
+            "UML_BOOT_UPPER_DEVICE=/dev/ubdb\n"
+            "UML_BOOT_ENTRY=/sbin/init\n");
+    }
     return parameters;
 }
 
@@ -1500,7 +1508,7 @@ class RunInitrd final {
 public:
     /* `payload` is a padded newc segment appended after the runtime's own,
      * whose files replace the runtime's. */
-    RunInitrd(bool ext4Image, std::span<const std::byte> payload)
+    RunInitrd(bool ext4Image, bool persistOverlay, std::span<const std::byte> payload)
     {
         const std::filesystem::path directory {
             NSTemporaryDirectory().fileSystemRepresentation};
@@ -1532,7 +1540,7 @@ public:
                     uml_boot_init_end - uml_boot_init_start)}),
             0755,
             0);
-        const std::string parameters = bootParameters(ext4Image);
+        const std::string parameters = bootParameters(ext4Image, persistOverlay);
         archive.addFile(
             "/boot.env",
             std::as_bytes(std::span {parameters.data(), parameters.size()}),
@@ -1621,6 +1629,9 @@ struct GuestRequest final {
     std::string rootfsPath;
     std::string overlayPath;
     bool derivativeRootfs {};
+    bool persistOverlay {};
+    bool recoveryMode {};
+    bool softwareRender {};
     /* The run's initrd and the systemd target, both fixed for the launch. */
     std::string initrdArgument;
     std::string systemdUnit;
@@ -1940,10 +1951,8 @@ public:
 
 private:
     struct Boot final {
-#if KERNARIUM_RUNTIME_ANDROID_GUEST
         /* Before the devices whose threads call it, so it outlives them. */
         std::shared_ptr<uml::input::virtio::HardwareInput> hardwareInput;
-#endif
         std::unique_ptr<uml::input::virtio::InProcessInputService> touchscreen;
         std::unique_ptr<uml::input::virtio::InProcessInputService> keyboard;
         std::unique_ptr<uml::gpu::InProcessVhostUserService> audio;
@@ -1959,15 +1968,15 @@ private:
         std::optional<uml::gnss::InProcessService> gnss;
         /* The cameras, when the host has any. */
         std::unique_ptr<uml::gpu::InProcessVhostUserService> camera;
+#endif
         /* The hardware keyboard, mouse and pointer, the last Virtio devices
-         * of the boot. */
+         * of the boot (enabled for both Android and Linux guests as of API 58). */
         std::unique_ptr<uml::input::virtio::InProcessInputService>
             hardwareKeyboard;
         std::unique_ptr<uml::input::virtio::InProcessInputService>
             hardwareMouse;
         std::unique_ptr<uml::input::virtio::InProcessInputService>
             hardwarePointer;
-#endif
         std::optional<ConsoleBridge> console;
         std::vector<std::string> arguments;
         std::vector<const char*> pointers;
@@ -1976,9 +1985,9 @@ private:
         std::optional<ActiveVsockRegistration> vsockRegistration;
 #if KERNARIUM_RUNTIME_ANDROID_GUEST
         std::optional<ActiveGnssRegistration> gnssRegistration;
+#endif
         std::optional<ActiveHardwareInputRegistration>
             hardwareInputRegistration;
-#endif
     };
 
     [[nodiscard]] std::unique_ptr<Boot> buildBoot()
@@ -2153,9 +2162,11 @@ private:
                 request_.camera.mode, cameras_.layout))
             boot->keyboard->setSwitch(
                 {uml::input::virtio::protocol::switchCameraLensCover, true});
+#endif
         /* The hardware keyboard, mouse and pointer come last and stay
          * unplugged until the application plugs them; they are found by name,
-         * never by the device's index. */
+         * never by the device's index. Enabled for both Android and Linux
+         * guests as of API 58. */
         {
             using uml::input::virtio::DeviceKind;
             using uml::input::virtio::InProcessInputService;
@@ -2178,7 +2189,6 @@ private:
                     uml::input::virtio::protocol::deviceId));
             }
         }
-#endif
 #if KERNARIUM_RUNTIME_ANDROID_GUEST
         /* The release's read-only system disk and the instance's data disk are
          * the guest's only block devices. The selected ramdisk is exposed from
@@ -2241,6 +2251,8 @@ private:
             arguments.emplace_back("ubd0cr=" + request_.rootfsPath);
         arguments.emplace_back("systemd.unit=" + request_.systemdUnit);
         arguments.emplace_back("plymouth.enable=0");
+        if (request_.softwareRender)
+            arguments.emplace_back("toucharium.swrender=1");
 #endif
         boot->pointers.reserve(arguments.size());
         for (const auto& argument : arguments)
@@ -2251,8 +2263,8 @@ private:
         boot->vsockRegistration.emplace(boot->vsock->endpoint);
 #if KERNARIUM_RUNTIME_ANDROID_GUEST
         boot->gnssRegistration.emplace(boot->gnss->endpoint);
-        boot->hardwareInputRegistration.emplace(boot->hardwareInput);
 #endif
+        boot->hardwareInputRegistration.emplace(boot->hardwareInput);
         return boot;
     }
 
@@ -2758,6 +2770,17 @@ int runtimeRun(
         request.rootfsPath = rootfsPath;
         request.overlayPath = overlayPath;
         request.derivativeRootfs = ext4Rootfs(rootfsPath);
+        if (boot->struct_size >=
+            offsetof(kernarium_runtime_boot, linux_boot_flags) +
+                sizeof(boot->linux_boot_flags)) {
+            const uint32_t flags = boot->linux_boot_flags;
+            request.persistOverlay =
+                (flags & KERNARIUM_RUNTIME_LINUX_PERSIST_OVERLAY) != 0;
+            request.recoveryMode =
+                (flags & KERNARIUM_RUNTIME_LINUX_RECOVERY_MODE) != 0;
+            request.softwareRender =
+                (flags & KERNARIUM_RUNTIME_LINUX_SOFTWARE_RENDER) != 0;
+        }
 #endif
         /* A stop asked for before this run is not carried into it, and the
          * disposition every later run of the library returns to is set before
@@ -2894,16 +2917,24 @@ int runtimeRun(
                         : automation->systemdUnit().c_str());
             const RunInitrd initrd {
                 request.derivativeRootfs,
+                request.persistOverlay,
                 automation ? automation->payload()
                            : std::span<const std::byte> {}};
             request.automation = automation.get();
             request.systemdUnit =
                 automation && !automation->systemdUnit().empty()
                 ? automation->systemdUnit()
-                : std::string {"graphical.target"};
+                : (request.recoveryMode
+                       ? std::string {"rescue.target"}
+                       : std::string {"graphical.target"});
 #else
-            const RunInitrd initrd {request.derivativeRootfs, {}};
-            request.systemdUnit = "graphical.target";
+            const RunInitrd initrd {
+                request.derivativeRootfs,
+                request.persistOverlay,
+                {}};
+            request.systemdUnit = request.recoveryMode
+                ? "rescue.target"
+                : "graphical.target";
 #endif
             request.initrdArgument = initrd.kernelArgument();
 #endif
@@ -2952,9 +2983,7 @@ int runtimeRun(
                 ActiveEmulatorRegistration registration {emulator.get()};
                 ActiveGpuRegistration gpuRegistration {gpuService};
                 const VcpuQosForRun qosForRun;
-#if KERNARIUM_RUNTIME_ANDROID_GUEST
                 const ActiveHardwareInputRun hardwareInputRequests;
-#endif
                 const FootprintReporter footprintReporter;
                 result = kernarium::restart::run(guest);
             }

@@ -332,12 +332,13 @@ void aRequestThatEndsBeforeTheFieldNeverStatesIt()
     require(requestedValue(boot, log.file()).empty() && log.text().empty(), "not read");
 }
 
-void theFieldIsTheLastMemberAndTheApiIsTheOneThatAddedIt()
+void theFieldIsFollowedOnlyByLaterApiFields()
 {
     /* Nothing may follow the field unnoticed: a request that ends before a later
-     * field would state it too. */
-    require(bootSizeBeforeDisplayEdges + sizeof(void*) == sizeof(kernarium_runtime_boot),
-        "the field is the last member");
+     * field would state it too. linux_boot_flags was added in API 58. */
+    require(bootSizeBeforeDisplayEdges + sizeof(void*) ==
+            offsetof(kernarium_runtime_boot, linux_boot_flags),
+        "linux_boot_flags immediately follows android_display_edges");
     require(KERNARIUM_RUNTIME_API_VERSION >= 53U, "the API that added it");
 }
 
@@ -478,7 +479,7 @@ int main(int argc, char* argv[])
         {"a-request-that-ends-before-the-field-never-states-it",
          aRequestThatEndsBeforeTheFieldNeverStatesIt},
         {"the-field-is-the-last-member-and-the-api-is-the-one-that-added-it",
-         theFieldIsTheLastMemberAndTheApiIsTheOneThatAddedIt},
+         theFieldIsFollowedOnlyByLaterApiFields},
         {"a-run-begins-with-its-requests-value", aRunBeginsWithItsRequestsValue},
         {"a-call-during-setup-leaves-the-first-boot-with-the-requests-value",
          aCallDuringSetupLeavesTheFirstBootWithTheRequestsValue},

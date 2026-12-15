@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Unit]
+Description=Toucharium Host-Guest Integration Agent (Virtio-vsock)
+After=dbus.service NetworkManager.service toucharium-device-init.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/bin/toucharium-agent
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target graphical.target

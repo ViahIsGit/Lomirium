@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-15T00:39:10Z",
+  "releases": [
+    {
+      "id": "ubuntu-touch-24.04-2.x-horizon-0.1.0-alpha",
+      "displayName": "Toucharium OS 0.1.0 Alpha (Horizon) \u2014 Ubuntu Touch 24.04-2.x",
+      "ubuntuTouchVersion": "24.04-2.x",
+      "touchariumVersion": "0.1.0-alpha",
+      "codename": "Horizon",
+      "architecture": "arm64",
+      "format": "erofs",
+      "compression": "lz4hc,9",
+      "erofsURL": "https://github.com/DKLabs/Toucharium/releases/download/v0.1.0-alpha/Toucharium-RootFS-arm64.erofs",
+      "sizeBytes": 1045823488,
+      "sha256": "701acac3658a09e8a0a8e14575a5a6c73dc65632d253232942632d7e860e1572",
+      "tarZst": {
+        "filename": "Toucharium-RootFS-arm64.tar.zst",
+        "url": "https://github.com/DKLabs/Toucharium/releases/download/v0.1.0-alpha/Toucharium-RootFS-arm64.tar.zst",
+        "sizeBytes": 614754455,
+        "sha256": "560b7b658ae1bd2f517b3aae03225bd7f45bf7819a7095727214fd3dfdd96687"
+      },
+      "packageCount": 1108,
+      "minimumStorageGB": 6,
+      "branding": {
+        "displayName": "Toucharium OS",
+        "developer": "DKLabs",
+        "defaultTheme": "dark",
+        "accentColor": "#8B5CF6",
+        "defaultWallpaper": "/usr/share/backgrounds/toucharium-horizon-oled.png"
+      },
+      "notes": "Mainline Ubuntu 24.04.5 LTS + UBports 24.04-2.x (Mir + Lomiri + Qt + Maliit + Mesa/llvmpipe) with persistent Toucharium OS branding. Pre-downloaded OpenStore Click packages are archived separately in build cache."
+    }
+  ]
+}

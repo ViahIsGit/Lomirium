@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Unit]
+Description=Toucharium virtual hardware and graphics environment initialization
+DefaultDependencies=no
+After=systemd-udevd.service systemd-udev-settle.service local-fs.target
+Before=display-manager.service lightdm.service lomiri-system-compositor.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/toucharium-device-init
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target graphical.target

@@ -12,8 +12,10 @@
  * the end of the table; 54 adds set_background_qos at the end of the table;
  * 55 adds set_audio_media_paused at the end of the table; 56 adds
  * read_gpu_waiters at the end of the table; 57 adds set_audio_cushion and
- * audio_cushion_command at the end of the table. */
-#define KERNARIUM_RUNTIME_API_VERSION 57U
+ * audio_cushion_command at the end of the table; 58 adds linux_boot_flags to
+ * the boot request and enables hardware keyboard, mouse and pointer Virtio
+ * input devices for Linux guests. */
+#define KERNARIUM_RUNTIME_API_VERSION 58U
 
 #if defined(__OBJC__)
 @class MTKView;
@@ -257,7 +259,26 @@ enum {
  * further than the longest value, and drops one that is not valid with a line
  * on stderr: a screen shape never fails a boot. It is the run's first boot's
  * value; set_android_display_edges gives the boots of a restart theirs. A
- * recovery boot carries none, and a Linux guest ignores the field. */
+ * recovery boot carries none, and a Linux guest ignores the field.
+ *
+ * linux_boot_flags (runtime API 58) configures optional Linux guest boot
+ * behaviour via a bitmask of KERNARIUM_RUNTIME_LINUX_ flags. Zero, and a
+ * request whose struct_size does not cover the field, preserve upstream
+ * Kernarium defaults (ephemeral ext4 overlay formatted on each boot,
+ * graphical.target, hardware GPU backend). An Android guest ignores it. */
+enum {
+    /* Mount overlay_path with UML_BOOT_UPPER=ext4-persist and UML_BOOT_GROW=1
+     * so guest changes persist across reboots with automatic e2fsck recovery
+     * and offline resize2fs when the host grows the image. */
+    KERNARIUM_RUNTIME_LINUX_PERSIST_OVERLAY = 1u << 0,
+    /* Boot systemd into rescue.target instead of graphical.target for
+     * developer diagnostics and recovery. */
+    KERNARIUM_RUNTIME_LINUX_RECOVERY_MODE = 1u << 1,
+    /* Pass toucharium.swrender=1 on the guest kernel command line so the
+     * guest session selects Mesa llvmpipe software rendering explicitly. */
+    KERNARIUM_RUNTIME_LINUX_SOFTWARE_RENDER = 1u << 2,
+};
+
 typedef struct kernarium_runtime_boot {
     uint32_t struct_size;
     uint32_t width;
@@ -288,6 +309,7 @@ typedef struct kernarium_runtime_boot {
     uint32_t android_root;
     uint32_t android_safe_mode;
     const char* android_display_edges;
+    uint32_t linux_boot_flags;
 } kernarium_runtime_boot;
 
 /* The value of kernarium_runtime_boot.use_jit. */

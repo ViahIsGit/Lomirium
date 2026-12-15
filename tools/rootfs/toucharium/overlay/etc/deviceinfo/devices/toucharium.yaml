@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+toucharium:
+  Names:
+    - toucharium
+    - kernarium
+    - uml
+    - qemu-aarch64
+  PrettyName: Toucharium (Kernarium ARM64)
+  DeviceType: phone
+  GridUnit: 18
+  PrimaryOrientation: Portrait
+  SupportedOrientations:
+    - Portrait
+    - Landscape
+    - InvertedLandscape
+  MirAndroidPlatformServerEglSync: false
+  DoubleTapToWake: ""
+  WebkitDpr: 2.0

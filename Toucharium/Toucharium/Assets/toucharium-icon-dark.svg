@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="glowD" cx="50%" cy="56%" r="52%">
+      <stop offset="0%" stop-color="#FF6B2B" stop-opacity="0.28"/>
+      <stop offset="48%" stop-color="#7C3AED" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="frameGradD" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#F97316"/>
+    </linearGradient>
+    <linearGradient id="horizonGradD" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6D28D9" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#2E1065" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="orbGradD" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#FDBA74"/>
+      <stop offset="52%" stop-color="#F97316"/>
+      <stop offset="100%" stop-color="#9333EA"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="#000000"/>
+  <rect width="1024" height="1024" fill="url(#glowD)"/>
+  <rect x="208" y="208" width="608" height="608" rx="140" fill="#07070C"/>
+  <path d="M 256 576 C 334 498 422 464 512 464 C 602 464 690 498 768 576 L 768 676 C 768 726.81 726.81 768 676 768 L 348 768 C 297.19 768 256 726.81 256 676 Z" fill="url(#horizonGradD)"/>
+  <circle cx="512" cy="416" r="138" fill="none" stroke="url(#orbGradD)" stroke-width="34"/>
+  <circle cx="512" cy="416" r="56" fill="url(#orbGradD)"/>
+  <path fill-rule="evenodd" d="M 304 168 L 720 168 C 795.11 168 856 228.89 856 304 L 856 720 C 856 795.11 795.11 856 720 856 L 304 856 C 228.89 856 168 795.11 168 720 L 168 304 C 168 228.89 228.89 168 304 168 Z M 336 224 C 274.14 224 224 274.14 224 336 L 224 688 C 224 749.86 274.14 800 336 800 L 688 800 C 749.86 800 800 749.86 800 688 L 800 336 C 800 274.14 749.86 224 688 224 Z" fill="url(#frameGradD)"/>
+</svg>

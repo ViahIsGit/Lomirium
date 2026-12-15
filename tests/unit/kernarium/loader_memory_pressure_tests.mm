@@ -456,7 +456,8 @@ void audioCushionTests()
  * another table's number, 51 has no hold that waits for quiet, 52 no way to
  * tell the guest the screen's shape, 53 no way to raise the vCPU threads'
  * quality of service, 54 no way to say that the media session is paused, 55 no
- * way to read the processes that wait on a held GPU and 56 no media cushion. */
+ * way to read the processes that wait on a held GPU, 56 no media cushion, and
+ * 57 no linux_boot_flags or Linux hardware input. */
 void tableTests()
 {
     kernarium_runtime_api api = fullTable(KERNARIUM_RUNTIME_API_VERSION);
@@ -465,7 +466,7 @@ void tableTests()
     check(!validApi(nullptr, KERNARIUM_RUNTIME_GUEST_LINUX), "a null table was taken");
 
     for (const uint32_t version : {39U, 40U, 41U, 42U, 43U, 44U, 45U, 46U, 47U, 48U, 49U, 50U,
-             51U, 52U, 53U, 54U, 55U, 56U, KERNARIUM_RUNTIME_API_VERSION + 1U}) {
+             51U, 52U, 53U, 54U, 55U, 56U, 57U, KERNARIUM_RUNTIME_API_VERSION + 1U}) {
         api = fullTable(version);
         check(!validApi(&api, KERNARIUM_RUNTIME_GUEST_LINUX), "a table of another version was taken");
     }

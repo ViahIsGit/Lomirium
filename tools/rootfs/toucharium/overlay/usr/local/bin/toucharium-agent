@@ -1,0 +1,402 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Toucharium guest-host integration daemon (Virtio-vsock port 5600).
+
+Runs inside the Ubuntu Touch ARM64 guest under systemd and answers bounded
+newline-delimited JSON requests from Toucharium.app over AF_VSOCK (CID any,
+port 5600), with a local Unix socket mirror at /run/toucharium-agent.sock for
+guest-side diagnostics and testing.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+import pathlib
+import platform
+import pwd
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+from typing import Any
+
+VSOCK_PORT = 5600
+UNIX_SOCKET_PATH = "/run/toucharium-agent.sock"
+MAX_REQUEST_BYTES = 8 * 1024 * 1024  # 8 MiB per request
+ALLOWED_HOME_ROOT = pathlib.Path("/home/phablet").resolve()
+ALLOWED_SUBDIRS = ("Downloads", "Documents", "Pictures", "Music", "Videos")
+
+
+def _safe_phablet_path(rel_path: str) -> pathlib.Path:
+    if not rel_path or rel_path.startswith("/") or "\x00" in rel_path:
+        raise ValueError("path must be relative inside /home/phablet")
+    candidate = (ALLOWED_HOME_ROOT / rel_path).resolve()
+    if candidate != ALLOWED_HOME_ROOT and ALLOWED_HOME_ROOT not in candidate.parents:
+        raise ValueError("path escapes /home/phablet")
+    return candidate
+
+
+def _phablet_env() -> dict[str, str]:
+    pw = pwd.getpwnam("phablet")
+    runtime_dir = f"/run/user/{pw.pw_uid}"
+    env = {
+        "HOME": pw.pw_dir,
+        "USER": pw.pw_name,
+        "LOGNAME": pw.pw_name,
+        "XDG_RUNTIME_DIR": runtime_dir,
+        "DBUS_SESSION_BUS_ADDRESS": f"unix:path={runtime_dir}/bus",
+        "PATH": "/usr/local/bin:/usr/bin:/bin",
+    }
+    for wayland_name in ("wayland-0", "wayland-1"):
+        if os.path.exists(os.path.join(runtime_dir, wayland_name)):
+            env["WAYLAND_DISPLAY"] = wayland_name
+            break
+    return env
+
+
+def _run_as_phablet(cmd: list[str], input_bytes: bytes | None = None, timeout: float = 5.0) -> subprocess.CompletedProcess[bytes]:
+    pw = pwd.getpwnam("phablet")
+
+    def demote() -> None:
+        os.setgid(pw.pw_gid)
+        os.setuid(pw.pw_uid)
+
+    return subprocess.run(
+        cmd,
+        input=input_bytes,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=_phablet_env(),
+        preexec_fn=demote,
+        timeout=timeout,
+        check=False,
+    )
+
+
+def _read_text(path: str) -> str:
+    try:
+        return pathlib.Path(path).read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def _systemctl_state(unit: str) -> str:
+    res = subprocess.run(
+        ["systemctl", "is-active", unit],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        timeout=3.0,
+        check=False,
+    )
+    return res.stdout.strip() or "unknown"
+
+
+def _process_running(pattern: str) -> bool:
+    res = subprocess.run(
+        ["pgrep", "-f", pattern],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=3.0,
+        check=False,
+    )
+    return res.returncode == 0
+
+
+def _meminfo_kb() -> dict[str, int]:
+    info: dict[str, int] = {}
+    for line in _read_text("/proc/meminfo").splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[0].endswith(":"):
+            try:
+                info[parts[0][:-1]] = int(parts[1])
+            except ValueError:
+                pass
+    return info
+
+
+def _drm_devices() -> list[str]:
+    dri = pathlib.Path("/dev/dri")
+    if not dri.is_dir():
+        return []
+    return sorted(p.name for p in dri.iterdir())
+
+
+def _input_devices() -> list[str]:
+    names: list[str] = []
+    for line in _read_text("/proc/bus/input/devices").splitlines():
+        if line.startswith("N: Name="):
+            names.append(line.split("=", 1)[1].strip('"'))
+    return names
+
+
+def _ipv4_addresses() -> list[str]:
+    res = subprocess.run(
+        ["ip", "-4", "-o", "addr", "show", "scope", "global"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+        timeout=3.0,
+        check=False,
+    )
+    addrs: list[str] = []
+    for line in res.stdout.splitlines():
+        parts = line.split()
+        if len(parts) >= 4:
+            addrs.append(f"{parts[1]}:{parts[3]}")
+    return addrs
+
+
+def _handle_ping() -> dict[str, Any]:
+    os_release: dict[str, str] = {}
+    for line in _read_text("/etc/os-release").splitlines():
+        if "=" in line:
+            k, v = line.split("=", 1)
+            os_release[k] = v.strip('"')
+    uptime_s = 0.0
+    try:
+        uptime_s = float(_read_text("/proc/uptime").split()[0])
+    except (IndexError, ValueError):
+        pass
+    return {
+        "ok": True,
+        "agent": "toucharium-agent",
+        "version": "0.1.0-alpha",
+        "codename": "Horizon",
+        "os": os_release.get("PRETTY_NAME", "Ubuntu Touch 24.04-2.x"),
+        "kernel": platform.release(),
+        "arch": platform.machine(),
+        "uptime_s": round(uptime_s, 1),
+        "lomiri_active": _process_running("lomiri"),
+        "mir_active": _process_running("lomiri-system-compositor|miral|mir_"),
+    }
+
+
+def _handle_diagnostics() -> dict[str, Any]:
+    mem = _meminfo_kb()
+    disk = shutil.disk_usage("/")
+    units = [
+        "dbus.service",
+        "systemd-udevd.service",
+        "NetworkManager.service",
+        "lightdm.service",
+        "toucharium-agent.service",
+    ]
+    unit_states = {u: _systemctl_state(u) for u in units}
+    renderer = _read_text("/run/toucharium-renderer") or "unknown"
+    return {
+        "ok": True,
+        "ping": _handle_ping(),
+        "units": unit_states,
+        "drm_devices": _drm_devices(),
+        "input_devices": _input_devices(),
+        "ipv4": _ipv4_addresses(),
+        "renderer": renderer,
+        "memory_total_kib": mem.get("MemTotal", 0),
+        "memory_available_kib": mem.get("MemAvailable", 0),
+        "disk_total_bytes": disk.total,
+        "disk_used_bytes": disk.used,
+        "disk_free_bytes": disk.free,
+    }
+
+
+def _handle_clipboard_get() -> dict[str, Any]:
+    if not shutil.which("wl-paste"):
+        return {"ok": False, "error": "wl-paste not installed"}
+    res = _run_as_phablet(["wl-paste", "--no-newline", "--type", "text/plain"])
+    if res.returncode != 0:
+        return {"ok": False, "error": res.stderr.decode("utf-8", errors="replace").strip() or "clipboard empty"}
+    return {"ok": True, "text": res.stdout.decode("utf-8", errors="replace")}
+
+
+def _handle_clipboard_set(req: dict[str, Any]) -> dict[str, Any]:
+    text = req.get("text")
+    if not isinstance(text, str):
+        return {"ok": False, "error": "text field must be a string"}
+    if not shutil.which("wl-copy"):
+        return {"ok": False, "error": "wl-copy not installed"}
+    res = _run_as_phablet(["wl-copy", "--type", "text/plain"], input_bytes=text.encode("utf-8"))
+    if res.returncode != 0:
+        return {"ok": False, "error": res.stderr.decode("utf-8", errors="replace").strip() or "wl-copy failed"}
+    return {"ok": True}
+
+
+def _handle_list_files(req: dict[str, Any]) -> dict[str, Any]:
+    rel = req.get("path", "Downloads")
+    target = _safe_phablet_path(rel)
+    if not target.exists():
+        return {"ok": True, "path": rel, "entries": []}
+    if not target.is_dir():
+        return {"ok": False, "error": "target is not a directory"}
+    entries = []
+    for child in sorted(target.iterdir(), key=lambda p: p.name.lower()):
+        try:
+            st = child.stat()
+            entries.append({
+                "name": child.name,
+                "is_dir": child.is_dir(),
+                "size": st.st_size,
+                "mtime": int(st.st_mtime),
+            })
+        except OSError:
+            continue
+    return {"ok": True, "path": rel, "entries": entries}
+
+
+def _handle_read_file(req: dict[str, Any]) -> dict[str, Any]:
+    rel = str(req.get("path", ""))
+    target = _safe_phablet_path(rel)
+    if not target.is_file():
+        return {"ok": False, "error": "file not found"}
+    data = target.read_bytes()
+    if len(data) > 4 * 1024 * 1024:
+        return {"ok": False, "error": "file exceeds 4 MiB transfer limit"}
+    return {"ok": True, "path": rel, "size": len(data), "data_base64": base64.b64encode(data).decode("ascii")}
+
+
+def _handle_write_file(req: dict[str, Any]) -> dict[str, Any]:
+    rel = str(req.get("path", ""))
+    payload = req.get("data_base64")
+    if not isinstance(payload, str):
+        return {"ok": False, "error": "data_base64 required"}
+    target = _safe_phablet_path(rel)
+    raw = base64.b64decode(payload.encode("ascii"), validate=True)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(raw)
+    try:
+        pw = pwd.getpwnam("phablet")
+        os.chown(target, pw.pw_uid, pw.pw_gid)
+    except (KeyError, OSError):
+        pass
+    return {"ok": True, "path": rel, "size": len(raw)}
+
+
+def _handle_power(action: str) -> dict[str, Any]:
+    cmd = ["systemctl", "poweroff"] if action == "poweroff" else ["systemctl", "reboot"]
+    threading.Timer(0.3, lambda: subprocess.run(cmd, check=False)).start()
+    return {"ok": True, "scheduled": action}
+
+
+def _dispatch(req: dict[str, Any]) -> dict[str, Any]:
+    op = req.get("op")
+    if op == "ping":
+        return _handle_ping()
+    if op == "diagnostics":
+        return _handle_diagnostics()
+    if op == "clipboard_get":
+        return _handle_clipboard_get()
+    if op == "clipboard_set":
+        return _handle_clipboard_set(req)
+    if op == "list_files":
+        return _handle_list_files(req)
+    if op == "read_file":
+        return _handle_read_file(req)
+    if op == "write_file":
+        return _handle_write_file(req)
+    if op in ("poweroff", "reboot"):
+        return _handle_power(op)
+    return {"ok": False, "error": f"unknown op: {op}"}
+
+
+def _serve_client(conn: socket.socket) -> None:
+    try:
+        conn.settimeout(15.0)
+        buf = bytearray()
+        while len(buf) < MAX_REQUEST_BYTES:
+            chunk = conn.recv(65536)
+            if not chunk:
+                break
+            buf.extend(chunk)
+            if b"\n" in chunk:
+                break
+        line = bytes(buf).split(b"\n", 1)[0].strip()
+        if not line:
+            return
+        try:
+            req = json.loads(line.decode("utf-8"))
+            resp = _dispatch(req) if isinstance(req, dict) else {"ok": False, "error": "request must be object"}
+        except Exception as exc:
+            resp = {"ok": False, "error": str(exc)}
+        conn.sendall((json.dumps(resp, separators=(",", ":")) + "\n").encode("utf-8"))
+    except OSError:
+        pass
+    finally:
+        try:
+            conn.close()
+        except OSError:
+            pass
+
+
+def _accept_loop(sock: socket.socket, label: str) -> None:
+    while True:
+        try:
+            conn, _ = sock.accept()
+        except OSError:
+            break
+        threading.Thread(target=_serve_client, args=(conn,), daemon=True, name=f"client-{label}").start()
+
+
+def main() -> int:
+    stop = threading.Event()
+
+    def handle_sig(_signum: int, _frame: Any) -> None:
+        stop.set()
+
+    signal.signal(signal.SIGTERM, handle_sig)
+    signal.signal(signal.SIGINT, handle_sig)
+
+    listeners: list[socket.socket] = []
+
+    # 1. AF_VSOCK listener (for Kernarium host <-> guest bridge)
+    if hasattr(socket, "AF_VSOCK"):
+        try:
+            vsock = socket.socket(socket.AF_VSOCK, socket.SOCK_STREAM)
+            vsock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            vsock.bind((socket.VMADDR_CID_ANY, VSOCK_PORT))
+            vsock.listen(8)
+            listeners.append(vsock)
+            threading.Thread(target=_accept_loop, args=(vsock, "vsock"), daemon=True).start()
+            print(f"toucharium-agent: listening on AF_VSOCK port {VSOCK_PORT}", flush=True)
+        except OSError as exc:
+            print(f"toucharium-agent: AF_VSOCK unavailable ({exc}); continuing with Unix socket", flush=True)
+
+    # 2. Local Unix socket listener (for local diagnostics & Linux QEMU testing)
+    try:
+        if os.path.exists(UNIX_SOCKET_PATH):
+            os.unlink(UNIX_SOCKET_PATH)
+        usock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        usock.bind(UNIX_SOCKET_PATH)
+        os.chmod(UNIX_SOCKET_PATH, 0o660)
+        usock.listen(8)
+        listeners.append(usock)
+        threading.Thread(target=_accept_loop, args=(usock, "unix"), daemon=True).start()
+        print(f"toucharium-agent: listening on {UNIX_SOCKET_PATH}", flush=True)
+    except OSError as exc:
+        print(f"toucharium-agent: Unix socket bind failed: {exc}", file=sys.stderr, flush=True)
+
+    if not listeners:
+        return 1
+
+    while not stop.is_set():
+        time.sleep(0.5)
+
+    for s in listeners:
+        try:
+            s.close()
+        except OSError:
+            pass
+    try:
+        if os.path.exists(UNIX_SOCKET_PATH):
+            os.unlink(UNIX_SOCKET_PATH)
+    except OSError:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

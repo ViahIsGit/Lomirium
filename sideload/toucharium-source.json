@@ -1,0 +1,68 @@
+{
+  "name": "DKLabs Toucharium",
+  "identifier": "space.dksocial.toucharium.source",
+  "sourceURL": "https://raw.githubusercontent.com/dklabs-space/Toucharium/main/sideload/toucharium-source.json",
+  "subtitle": "Ubuntu Touch Runtime for iOS by DKLabs",
+  "description": "Official AltStore and SideStore repository for Toucharium (Codename Horizon) by DKLabs. Runs a real ARM64 Linux kernel and Ubuntu Touch userspace (Mir + Lomiri) locally and offline on iOS 26+ without jailbreak.",
+  "iconURL": "https://raw.githubusercontent.com/dklabs-space/Toucharium/main/sideload/toucharium.png",
+  "website": "https://github.com/dklabs-space/Toucharium",
+  "tintColor": "#8B5CF6",
+  "featuredApps": [
+    "space.dksocial.toucharium"
+  ],
+  "apps": [
+    {
+      "name": "Toucharium",
+      "bundleIdentifier": "space.dksocial.toucharium",
+      "developerName": "DKLabs",
+      "subtitle": "Ubuntu Touch (Mir + Lomiri) on iOS",
+      "localizedDescription": "Toucharium by DKLabs runs a real ARM64 Linux kernel (Linux 6.18 UML via Kernarium) and Ubuntu Touch 24.04-2.x mainline userspace with Mir and Lomiri locally on iPhone and iPad.\n\n• Real ARM64 Linux + systemd + D-Bus + Mir + Lomiri (not a WebView or remote stream)\n• Runs offline after guided in-app rootfs installation\n• No jailbreak or LiveContainer required\n• Interpreter mode works out of the box; optional JIT supported via StikDebug\n• Persistent ext4 virtual disk with backup, restore, and safe resizing\n\nRequires iOS 26.0 or later (tested priority target: iPhone 16 / iOS 27.3). RootFS images are downloaded separately from versioned manifests with SHA-256 verification.",
+      "iconURL": "https://raw.githubusercontent.com/dklabs-space/Toucharium/main/sideload/toucharium.png",
+      "tintColor": "#8B5CF6",
+      "category": "utilities",
+      "screenshotURLs": [],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.developer.kernel.extended-virtual-addressing",
+          "com.apple.developer.kernel.increased-memory-limit"
+        ],
+        "privacy": {
+          "NSMicrophoneUsageDescription": "Toucharium optionally forwards microphone audio to Ubuntu Touch Linux applications when enabled in Audio settings."
+        }
+      },
+      "versions": [
+        {
+          "version": "0.1.0-alpha",
+          "buildVersion": "1",
+          "date": "2026-12-14",
+          "localizedDescription": "Initial Horizon 0.1.0-alpha release: native SwiftUI OLED + Liquid Glass interface, 7-step Ubuntu Touch 24.04-2.x mainline ARM64 setup wizard, Kernarium Linux runtime API 58 with persistent ext4 overlay (ext4-persist), Recovery Mode, Linux hardware keyboard/mouse/trackpad support, AF_VSOCK clipboard & Files bridge, optional StikDebug JIT, and real-time FPS/RAM/Thermal HUD.",
+          "downloadURL": "https://github.com/dklabs-space/Toucharium/releases/download/v0.1.0-alpha/Toucharium-0.1.0-alpha.ipa",
+          "size": 0,
+          "minOSVersion": "26.0"
+        }
+      ]
+    }
+  ],
+  "news": [
+    {
+      "title": "Toucharium 0.1.0-alpha (Horizon)",
+      "identifier": "toucharium-horizon-0-1-0-alpha",
+      "caption": "Initial open-source release running real ARM64 Ubuntu Touch 24.04-2.x on Kernarium.",
+      "date": "2026-12-14",
+      "tintColor": "#F97316",
+      "notify": false
+    }
+  ],
+  "kernariumUpdates": {
+    "format": 1,
+    "apps": {
+      "space.dksocial.toucharium": {
+        "versions": {
+          "1": {
+            "notesURL": "https://github.com/dklabs-space/Toucharium/releases/tag/v0.1.0-alpha"
+          }
+        }
+      }
+    }
+  }
+}

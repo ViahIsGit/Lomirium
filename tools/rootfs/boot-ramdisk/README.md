@@ -33,11 +33,14 @@ on success and `UML_BOOT_ERROR:<reason>` on any failure, which stops the guest.
 `/boot.env` holds `KEY=VALUE` lines (`UML_BOOT_ROOT`, `UML_BOOT_ROOT_TYPE`,
 `UML_BOOT_UPPER`, `UML_BOOT_UPPER_DEVICE`, `UML_BOOT_GROW`, `UML_BOOT_ENTRY`);
 an unknown key is an error and `init` owns the values and defaults. The root is
-mounted one of three ways: `tmpfs` (the default) puts a throwaway tmpfs
+mounted one of four ways: `tmpfs` (the default) puts a throwaway tmpfs
 overlay above the read-only image, which Kernarium uses for every Linux
 desktop; `ext4` is the same overlay on a device `/init` formats afresh, so its
-previous contents are lost; `none` makes the image itself the read-write root,
-as a starter disk or a one-image machine uses it.
+previous contents are lost; `ext4-persist` formats the upper device once on
+first boot and preserves it across reboots with automatic `e2fsck` recovery and
+optional `UML_BOOT_GROW=1` online-safe offline `resize2fs` (used by Toucharium);
+`none` makes the image itself the read-write root, as a starter disk or a
+one-image machine uses it.
 [`../starter/boot.env`](../starter/boot.env) selects `none` for starter disks.
 
 A payload replaces a file the image carries at the same path. A payload

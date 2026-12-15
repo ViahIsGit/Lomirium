@@ -1,84 +1,80 @@
-Kernarium
-===
+# Toucharium by DKLabs
 
-Run a real Linux kernel natively on iOS, through the magic of [User-mode Linux](https://en.wikipedia.org/wiki/User-mode_Linux).
+**Codename: Horizon** • **Version: `0.1.0-alpha`** • **Bundle ID: `space.dksocial.toucharium`**
 
-## Apps
+Toucharium is an open-source native SwiftUI iOS application maintained by **DKLabs** that runs a **real ARM64 Ubuntu Touch Linux system** (Linux kernel, `systemd`, `D-Bus`, **Mir** compositor, **Lomiri** desktop/mobile shell, Qt5/Qt6, Maliit, Mesa, and authentic Ubuntu Touch applications) **locally and offline on iOS** without jailbreak or LiveContainer.
 
-### Andarium
+> Toucharium is **not** a WebView mockup, theme, or remote desktop stream. It executes a genuine ARM64 Linux kernel and mainline UBports `24.04-2.x` Ubuntu Touch userspace directly on-device using the **Kernarium** runtime infrastructure.
 
-The app was released on App Store but removed by Apple later due to violation of App Review Guidelines:
+---
+
+## Key Capabilities
+
+- **Real Ubuntu Touch 24.04-2.x (Mainline ARM64)**: Official Ubuntu `24.04.5` LTS ARM64 base + UBports `24.04-2.x` mainline packages (`lomiri`, `mir1-platform-graphics-mesa-kms16`, `qtmir-qt5-mir1`, `ubuntu-touch-session-mir`, `lomiri-system-settings`, `maliit-framework`, `lomiri-keyboard`, `morph-browser-qt6`, and preinstalled OpenStore Click apps) — zero Halium or Android blobs.
+- **Kernarium Runtime Extended for Persistent Linux Guests (API 58)**:
+  - Embedded Linux `6.18.60` UML kernel (`KRuntime_6_18_4K.framework`) + threaded ARM64 gadget interpreter (works **without JIT** or jailbreak).
+  - Optional **JIT** via **StikDebug** (`stikdebug://enable-jit`) with genuine status detection.
+  - Persistent ext4 writable overlay (`UML_BOOT_UPPER=ext4-persist`) with automatic `e2fsck` crash recovery and offline `resize2fs` safe disk growth (`UML_BOOT_GROW=1`).
+  - Enabled Virtio hardware keyboard, mouse, and trackpad input for Linux guests.
+  - Recovery Mode (`systemd.unit=rescue.target`) and explicit Mesa LLVMpipe software rendering flag (`toucharium.swrender=1`).
+- **Native iOS 26+ SwiftUI Interface**:
+  - Pure OLED black (`#000000`) theme with purple (`#8B5CF6`) and orange (`#F97316`) Horizon accents, Dynamic Type, and native iOS 26 Liquid Glass (`glassEffect`).
+  - Guided 7-step Setup Wizard (manifest version selection, resumable download, streaming SHA-256 verification, staging, persistent disk configuration, first boot, live Lomiri display) + interrupted install recovery.
+  - Full 10-section Settings (Performance, Display, Storage with safe grow / SHA-256 backup & restore / local image import / reinstall / confirmed factory reset, Input, Audio + Microphone, Network, JIT, Advanced, Developer Tools, About).
+  - Real `AF_VSOCK` (port `5600`) bridge (`toucharium-agent`) for bidirectional clipboard sync, iOS Files import/export, live guest diagnostics, and graceful shutdown/reboot.
+
+---
+
+## Architecture
+
+```text
+Toucharium.app (space.dksocial.toucharium — iOS 26+, SwiftUI + Liquid Glass)
+├── TouchariumCore (SwiftPM pure domain logic + TouchariumCoreTests)
+├── Native SwiftUI Interface (Home, 7-step Setup Wizard, Live Session, 10-section Settings, Dev Tools)
+├── GuestHost (Reused upstream display, multitouch, hardware keyboard/mouse, runtime loader)
+├── Kernarium Runtime (API 58 — KRuntime_6_18_4K, MesaEGL, MesaGallium, device-only KosmicKrisp)
+│   ├── Native ARM64 Linux 6.18 UML Kernel
+│   ├── ARM64 Gadget Interpreter + Optional StikDebug JIT
+│   ├── Graphics: Virtio-GPU (Virgl → Zink → KosmicKrisp → Metal 4) + Mesa LLVMpipe fallback
+│   ├── Storage: Read-only EROFS rootfs + Persistent ext4 overlay (ext4-persist)
+│   ├── Input: 10-point Multitouch + Virtual Keyboard + Bluetooth Keyboard/Mouse/Trackpad
+│   ├── Audio: Virtio-Sound + Optional Microphone (with iOS permission)
+│   ├── Network: User-mode SLiRP + AF_VSOCK (port 5600) host-guest agent
+└── Ubuntu Touch 24.04-2.x Mainline Guest (ARM64)
+    ├── systemd + udev + D-Bus + NetworkManager + PulseAudio
+    ├── toucharium-device-init + toucharium-agent
+    ├── Mir (mesa-kms / gbm-kms) + Wayland + Qt5/Qt6 + QtMir
+    └── Unmodified Lomiri Shell + Maliit Keyboard + System Settings + Morph Browser + Click Apps
 ```
-Guideline 2.5.2 & 1.1 - Performance - Software Requirements
 
+---
 
-We noticed that the app includes functionality that isn’t focused on the experience for supported Apple platforms.
+## Project Layout
 
+- [`Toucharium/`](Toucharium/) — Native SwiftUI iOS application, `TouchariumCore` SwiftPM package, `TouchariumTests`, `TouchariumUITests`, `Horizon.icon`, and `Toucharium.xcodeproj`
+- [`tools/rootfs/toucharium/`](tools/rootfs/toucharium/) — ARM64 Ubuntu Touch 24.04-2.x mainline rootfs builder, guest overlay (`toucharium-agent`, `toucharium-device-init`), static iOS project validator, and QEMU ARM64 Phases 1–4 verification suite
+- [`tools/rootfs/boot-ramdisk/`](tools/rootfs/boot-ramdisk/) — Per-run Linux initramfs extended with `UML_BOOT_UPPER=ext4-persist`
+- [`Kernarium/Runtime/`](Kernarium/Runtime/) — Kernarium C/ObjC++ runtime extended to API 58 for Linux boot flags and Linux hardware input
+- [`GuestHost/`](GuestHost/) — Shared upstream Swift/ObjC++ guest display, input, and runtime loader components
+- [`.github/workflows/`](.github/workflows/) — Automated GitHub Actions pipelines for Linux rootfs + QEMU tests, macOS runtime + Simulator tests + IPA packaging, and clean source releases
+- [`sideload/toucharium-source.json`](sideload/toucharium-source.json) — AltStore / SideStore repository source
+- [`manifests/rootfs-manifest.json`](manifests/rootfs-manifest.json) — Versioned SHA-256 rootfs download manifest
 
-Specifically, your app allows users to replicate Android operating systems on iOS platforms.
-```
+---
 
-An Android emulator app built on the Kernarium runtime is **no longer** available for download in App Store. Source code is available under [`Andarium/`](/Andarium/).
+## Documentation
 
-#### Sideloading
+- [`BUILD.md`](BUILD.md) — Building on GitHub Actions, Linux rootfs, macOS Xcode, and sideloading via AltStore / SideStore
+- [`PORTING.md`](PORTING.md) — Mainline Linux 6.18 UML compatibility audit, Mir/Lomiri graphics pipeline, and virtual hardware adaptation
+- [`COMPATIBILITY.md`](COMPATIBILITY.md) — Honest compatibility matrix (Linux/QEMU verified vs iOS Simulator vs physical iPhone 16 / iOS 27.3 vs unsupported hardware)
+- [`TEST-REPORT.md`](TEST-REPORT.md) — Real executed test results, logs, memory readings, and QEMU framebuffer screenshots
+- [`CHANGELOG.md`](CHANGELOG.md) — Release history for `0.1.0-alpha` (Horizon)
 
-You can sideload the app with [AltStore](https://altstore.io) or [SideStore](https://sidestore.io).
+---
 
-The easy way is to add the source, so updates show up in AltStore or SideStore:
+## Credits & Licensing
 
-```
-https://raw.githubusercontent.com/imxieyi/Kernarium/main/sideload/source.json
-```
+Toucharium is free and open-source software licensed under **`GPL-2.0-or-later`** (see [`LICENSE`](LICENSE) and [`LICENSES/`](LICENSES/)).
 
-Alternatively, install the IPA from [releases](https://github.com/imxieyi/Kernarium/releases) by hand:
-
-1. Download `Andarium-<version>.ipa` on the device. It's about 1 GB.
-2. Open AltStore or SideStore, tap `+` in **My Apps** and pick the IPA.
-
-A few things to know:
-
-- iOS 26 or later is required.
-- A free Apple ID works, but the app expires after 7 days and must be refreshed in AltStore or SideStore.
-- With a free Apple ID, Android gets less memory unless your tool keeps the increased memory limit: AltStore 2.2 or later does, SideStore doesn't by default.
-- JIT is optional and turns on by itself. To use it, assign the universal script to Andarium in StikDebug once, then open Andarium from StikDebug.
-- To update by hand, install the new IPA with the same Apple ID and the same tool. It replaces the old version and keeps your virtual machine.
-
-### Kernarium
-
-A generic Linux emulator app capable of running various Linux distributions. It's still at an early stage of development and isn't ready for release yet. Source code is available under [`Kernarium/`](/Kernarium/).
-
-## Overview
-
-The User-mode Linux kernel is compiled to native arm64 code, then linked to an iOS runtime framework. The kernel runs natively without emulation. Userspace programs are emulated using an [iSH](https://github.com/ish-app/ish)-style threaded interpreter, with SMP support. Guest GPU acceleration is provided by [KosmicKrisp](https://docs.mesa3d.org/drivers/kosmickrisp.html), a translation layer from Vulkan to Metal.
-
-This emulator architecture sits between a full system emulator (like [UTM](https://github.com/utmapp/UTM)) and a full userspace emulator (like [iSH](https://github.com/ish-app/ish)). It combines the benefits of a real Linux kernel and a userspace emulator that only needs to emulate userspace code. It's capable of running advanced workloads including Docker containers, Linux desktops, Wine/Proton and a full Android system at decent speed on modern iOS devices.
-
-## Features
-
-- Kernel
-    - Mainline 6.18 LTS kernel for both Linux and Android guests
-    - Supports most kernel features, including namespaces, SELinux and more
-- CPU emulation
-    - Supports `arm64`, `arm32`, `x86_64` guest instructions
-    - Both interpreter and JIT execution modes
-- GPU acceleration
-    - Vulkan 1.4 via [KosmicKrisp](https://docs.mesa3d.org/drivers/kosmickrisp.html)
-    - OpenGL 4.6 & GLES 3.2 via [Zink](https://docs.mesa3d.org/drivers/zink.html)
-    - Hardware video encoding and decoding (H.264, HEVC; VP9 decoding) via [VideoToolbox](https://developer.apple.com/documentation/videotoolbox)
-- Storage
-    - Supports virtual disks via UBD driver, with discard support
-    - Supports any Linux filesystem including ext2/3/4, erofs, xfs, ...
-    - Supports loop devices and FUSE
-- Network
-    - Full Linux networking stack
-    - Guest network access via [libslirp](https://gitlab.freedesktop.org/slirp/libslirp)
-
-## Build or Embed
-
-Point your coding agent at this repo if you want to build the project or embed its runtime in other apps. The agent guide is [`AGENTS.md`](/AGENTS.md), and the documentation is under [`docs/`](/docs/).
-
-Building Android system image requires a powerful remote x86_64 Linux building machine ([requirements](https://source.android.com/docs/setup/start/requirements)). Alternatively, you can download prebuilt images from [releases](https://github.com/imxieyi/Kernarium/releases) and point your coding agent at it.
-
-## License
-
-This project is licensed under GPL-2.0-or-later, except where a file's SPDX header says otherwise; see [`LICENSES/`](/LICENSES/).
+- Built directly upon [**Kernarium** and **Andarium**](https://github.com/imxieyi/Kernarium) by `imxieyi` (upstream revision `66be6aed2249be376ee43760ae4b54e72cc95b9e`). All upstream copyright notices and license headers are preserved.
+- Guest operating system packages come from [**UBports / Ubuntu Touch**](https://ubports.com/) (`24.04-2.x`), [**Lomiri**](https://lomiri.com/), [**Canonical Mir**](https://github.com/canonical/mir), [**Ubuntu**](https://ubuntu.com/), and [**Mesa**](https://mesa3d.org/).

@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+name: Build ARM64 Ubuntu Touch RootFS & QEMU Tests
+
+on:
+  push:
+    branches: [main, "toucharium/**"]
+    paths:
+      - "tools/rootfs/toucharium/**"
+      - "tools/rootfs/boot-ramdisk/**"
+      - "Toucharium/**"
+      - ".github/workflows/build-rootfs.yml"
+  pull_request:
+    paths:
+      - "tools/rootfs/toucharium/**"
+      - "tools/rootfs/boot-ramdisk/**"
+      - "Toucharium/**"
+  workflow_dispatch:
+    inputs:
+      install_clicks:
+        description: "Preinstall official Ubuntu Touch OpenStore Click apps (1 or 0)"
+        default: "1"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-build-rootfs:
+    name: Build ARM64 RootFS & Boot-Test in QEMU
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout Toucharium
+        uses: actions/checkout@v4
+
+      - name: Validate iOS project C-ABI symbols and manifests
+        run: |
+          python3 tools/rootfs/toucharium/validate-ios-project.py
+          python3 -m unittest tests/tooling/rootfs/test_boot_ramdisk_persist.py -v
+          python3 -m unittest tests/tooling/kernarium/test_automation_payload.py -v
+
+      - name: Install ARM64 rootfs & QEMU toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            qemu-user-static binfmt-support qemu-system-arm qemu-efi-aarch64 \
+            erofs-utils zstd e2fsprogs cpio rsync curl ca-certificates \
+            python3 python3-pil python3-requests jq imagemagick
+
+      - name: Build ARM64 Ubuntu Touch 24.04-2.x mainline rootfs
+        env:
+          INSTALL_CLICKS: ${{ inputs.install_clicks || '1' }}
+        run: |
+          sudo -E bash tools/rootfs/toucharium/build-rootfs.sh
+
+      - name: Prepare QEMU ARM64 verification kernel & boot-test Phases 1-4
+        run: |
+          bash tools/rootfs/toucharium/prepare-qemu-kernel.sh
+          python3 tools/rootfs/toucharium/test-qemu-boot.py \
+            --erofs .build/toucharium-rootfs/Toucharium-RootFS-arm64.erofs \
+            --kernel-dir .build/qemu-boot \
+            --screenshots-dir .build/qemu-screenshots \
+            --report-json .build/qemu-boot-report.json
+
+      - name: Upload RootFS, checksums, and QEMU verification artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: toucharium-rootfs-arm64
+          path: |
+            .build/toucharium-rootfs/Toucharium-RootFS-arm64.tar.zst
+            .build/toucharium-rootfs/Toucharium-RootFS-arm64.erofs
+            .build/toucharium-rootfs/SHA256SUMS.rootfs
+            .build/toucharium-rootfs/installed-packages.tsv
+            .build/qemu-boot-report.json
+            .build/qemu-screenshots/
+          retention-days: 30

@@ -45,16 +45,16 @@ read_parameters()
 		esac
 	done < /boot.env
 	case "$root_type" in erofs|ext4) ;; *) fail "unsupported root type: $root_type" ;; esac
-	case "$upper" in tmpfs|ext4|none) ;; *) fail "unsupported upper layer: $upper" ;; esac
+	case "$upper" in tmpfs|ext4|ext4-persist|none) ;; *) fail "unsupported upper layer: $upper" ;; esac
 	case "$upper:$upper_device" in
-	ext4:/dev/*|tmpfs:|none:) ;;
-	ext4:*) fail "UML_BOOT_UPPER=ext4 needs UML_BOOT_UPPER_DEVICE=/dev/..." ;;
-	*) fail "UML_BOOT_UPPER_DEVICE needs UML_BOOT_UPPER=ext4" ;;
+	ext4:/dev/*|ext4-persist:/dev/*|tmpfs:|none:) ;;
+	ext4:*|ext4-persist:*) fail "UML_BOOT_UPPER=$upper needs UML_BOOT_UPPER_DEVICE=/dev/..." ;;
+	*) fail "UML_BOOT_UPPER_DEVICE needs UML_BOOT_UPPER=ext4 or ext4-persist" ;;
 	esac
 	case "$grow" in 0|1) ;; *) fail "UML_BOOT_GROW must be 0 or 1" ;; esac
 	case "$entry" in /*) ;; *) fail "UML_BOOT_ENTRY must be absolute: $entry" ;; esac
-	if [ "$grow" = 1 ] && [ "$upper" != none ]; then
-		fail "UML_BOOT_GROW needs UML_BOOT_UPPER=none"
+	if [ "$grow" = 1 ] && [ "$upper" != none ] && [ "$upper" != ext4-persist ]; then
+		fail "UML_BOOT_GROW needs UML_BOOT_UPPER=none or ext4-persist"
 	fi
 }
 
@@ -85,6 +85,15 @@ grow_ext4()
 		echo "UML_BOOT_GROW_SKIP:partition-count=$partition_count"
 		return
 	fi
+	grow_ext4_device "$device" "$name"
+}
+
+# Grow an unmounted ext4 filesystem (partitioned or whole-disk) to fill its
+# block device when the host grew the backing file.
+grow_ext4_device()
+{
+	device=$1
+	name=$2
 	case "$(blkid "$device" 2>/dev/null)" in
 	*TYPE=\"ext4\"*) ;;
 	*)
@@ -167,13 +176,15 @@ mount_direct_root()
 		fail "cannot mount $root"
 }
 
-# The image read-only beneath a writable layer that ends with the run. Both
-# layers stay visible in the new root, at /.uml-lower and /.uml-state, so a
-# guest can check what it runs on and keep bulky state beside the overlay.
-# The layer is a tmpfs, or an ext4 filesystem formatted afresh on a block
-# device. Docker's overlay2 and containerd's overlay snapshotter refuse an
-# overlayfs backing, so on ext4 their state directories are bound from the
-# same filesystem beside the overlay rather than kept in its upper layer.
+# The image read-only beneath a writable layer. Both layers stay visible in the
+# new root, at /.uml-lower and /.uml-state, so a guest can check what it runs
+# on and keep bulky state beside the overlay.
+# The layer is a tmpfs, an ephemeral ext4 filesystem formatted afresh on a
+# block device (`ext4`), or a persistent ext4 filesystem formatted once on first
+# boot and preserved with fsck/grow across reboots (`ext4-persist`, used by
+# Toucharium). Docker's overlay2 and containerd's overlay snapshotter refuse an
+# overlayfs backing, so on ext4 their state directories are bound from the same
+# filesystem beside the overlay rather than kept in its upper layer.
 mount_overlay_root()
 {
 	mkdir -p /lower /state || fail "cannot create the overlay mount points"
@@ -191,19 +202,46 @@ mount_overlay_root()
 		mount -t ext4 -o noatime,nosuid,nodev "$upper_device" /state || \
 			fail "cannot mount $upper_device"
 		;;
+	ext4-persist)
+		wait_for_device "$upper_device"
+		case "$(blkid "$upper_device" 2>/dev/null)" in
+		*TYPE=\"ext4\"*)
+			echo "UML_BOOT_PERSIST_CHECK:$upper_device"
+			e2fsck -p "$upper_device"
+			fsck_status=$?
+			if [ "$fsck_status" -ge 4 ]; then
+				echo "UML_BOOT_PERSIST_REPAIR:$upper_device:status=$fsck_status"
+				e2fsck -y "$upper_device" || \
+					echo "UML_BOOT_PERSIST_WARN:e2fsck-status=$?:$upper_device"
+			fi
+			[ "$grow" = 0 ] || grow_ext4_device "$upper_device" "${upper_device##*/}"
+			;;
+		*)
+			echo "UML_BOOT_PERSIST_FORMAT:$upper_device"
+			mkfs.ext4 -F -q -m 0 -L toucharium-data \
+				-E nodiscard,lazy_itable_init=1,lazy_journal_init=1 \
+				"$upper_device" || fail "cannot format $upper_device"
+			;;
+		esac
+		mount -t ext4 -o noatime "$upper_device" /state || \
+			fail "cannot mount persistent $upper_device"
+		;;
 	esac
 	mkdir -p /state/upper /state/work || \
 		fail "cannot create the writable layer"
 	mount -t overlay \
 		-o lowerdir=/lower,upperdir=/state/upper,workdir=/state/work \
 		overlay /newroot || fail "cannot mount the overlay"
-	[ "$upper" = ext4 ] || return 0
-	for name in docker containerd; do
-		mkdir -m 0711 "/state/$name" && \
-			mkdir -p "/newroot/var/lib/$name" && \
-			mount -o bind "/state/$name" "/newroot/var/lib/$name" || \
-			fail "cannot bind the $name state"
-	done
+	case "$upper" in
+	ext4|ext4-persist)
+		for name in docker containerd; do
+			mkdir -p -m 0711 "/state/$name" && \
+				mkdir -p "/newroot/var/lib/$name" && \
+				mount -o bind "/state/$name" "/newroot/var/lib/$name" || \
+				fail "cannot bind the $name state"
+		done
+		;;
+	esac
 }
 
 # Copy the payload directory $1 into the new-root directory $2. A directory
@@ -231,9 +269,9 @@ install_payload()
 }
 
 read_parameters
-mount -t devtmpfs devtmpfs /dev || fail "cannot mount devtmpfs"
-mount -t proc proc /proc || fail "cannot mount proc"
-mount -t sysfs sysfs /sys || fail "cannot mount sysfs"
+[ -e /proc/mounts ] || mount -t proc proc /proc || fail "cannot mount proc"
+grep -q ' /dev devtmpfs ' /proc/mounts || mount -t devtmpfs devtmpfs /dev || fail "cannot mount devtmpfs"
+grep -q ' /sys sysfs ' /proc/mounts || mount -t sysfs sysfs /sys || fail "cannot mount sysfs"
 wait_for_device "$root"
 case "$upper" in
 none) mount_direct_root ;;

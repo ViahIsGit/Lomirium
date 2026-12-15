@@ -1,0 +1,7 @@
+[com/lomiri/shell]
+usage-mode='Staged'
+always-show-osk=false
+
+[com/lomiri/touch/system]
+activity-timeout=uint32 0
+dim-timeout=uint32 0

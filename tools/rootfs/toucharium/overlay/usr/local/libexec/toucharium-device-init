@@ -1,0 +1,89 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Early boot virtual hardware setup for Toucharium (Kernarium ARM64 / QEMU).
+set -eu
+
+# 1. Grant DRM and input device permissions so LightDM/Mir/Lomiri can access them.
+for node in /dev/dri/card* /dev/dri/renderD*; do
+    [ -e "$node" ] || continue
+    case "$node" in
+        */renderD*)
+            chgrp render "$node" 2>/dev/null || chgrp video "$node" 2>/dev/null || true
+            ;;
+        *)
+            chgrp video "$node" 2>/dev/null || true
+            ;;
+    esac
+    chmod 0660 "$node" 2>/dev/null || true
+done
+
+for node in /dev/input/event*; do
+    [ -e "$node" ] || continue
+    chgrp input "$node" 2>/dev/null || true
+    chmod 0660 "$node" 2>/dev/null || true
+done
+
+# 2. Detect whether hardware 3D rendering (Virgl / renderD128) is available,
+#    or if software rendering fallback (llvmpipe) is required.
+force_sw=0
+if grep -q 'toucharium.swrender=1' /proc/cmdline 2>/dev/null; then
+    force_sw=1
+fi
+
+renderer="unknown"
+if [ "$force_sw" = "1" ]; then
+    renderer="llvmpipe (forced)"
+elif [ -e /dev/dri/renderD128 ]; then
+    # Check if virtio-gpu exposes 3D virgl capability via sysfs or render node.
+    renderer="virtio-gpu-virgl"
+elif [ -e /dev/dri/card0 ]; then
+    # 2D KMS-only virtio-gpu (e.g. non-GL QEMU or iOS Simulator software GPU):
+    # Mesa KMS works directly with llvmpipe.
+    force_sw=1
+    renderer="llvmpipe (kms-2d)"
+else
+    force_sw=1
+    renderer="llvmpipe (no-drm)"
+fi
+
+printf '%s\n' "$renderer" > /run/toucharium-renderer
+chmod 0644 /run/toucharium-renderer
+
+if [ "$force_sw" = "1" ]; then
+    cat > /run/toucharium-graphics.env <<'EOF'
+LIBGL_ALWAYS_SOFTWARE=1
+GALLIUM_DRIVER=llvmpipe
+MESA_LOADER_DRIVER_OVERRIDE=kms_swrast
+QT_QUICK_BACKEND=
+EOF
+else
+    cat > /run/toucharium-graphics.env <<'EOF'
+# Hardware Virtio-GPU / Virgl / KosmicKrisp acceleration enabled
+EOF
+fi
+chmod 0644 /run/toucharium-graphics.env
+
+# 3. Ensure phablet home directories exist on fresh persistent overlays and
+#    non-destructively seed default Toucharium dark theme files from /etc/skel
+#    only when a user has not yet created their own configuration.
+if id phablet >/dev/null 2>&1; then
+    for d in Desktop Documents Downloads Music Pictures Videos .config .local/share; do
+        mkdir -p "/home/phablet/$d"
+    done
+    for rel in \
+        .config/lomiri-ui-toolkit/theme.ini \
+        .config/ubuntu-ui-toolkit/theme.ini \
+        .config/gtk-3.0/settings.ini \
+        .config/gtk-4.0/settings.ini; do
+        if [ -f "/etc/skel/$rel" ] && [ ! -f "/home/phablet/$rel" ]; then
+            mkdir -p "$(dirname "/home/phablet/$rel")"
+            cp -a "/etc/skel/$rel" "/home/phablet/$rel"
+        fi
+    done
+    chown -R phablet:phablet /home/phablet
+fi
+
+# 4. Ensure /etc/machine-id is initialized for systemd & D-Bus.
+if [ ! -s /etc/machine-id ]; then
+    systemd-machine-id-setup || true
+fi

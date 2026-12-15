@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Toucharium OS (Horizon) — Minimalist OLED Boot Splash for Plymouth
+
+Window.SetBackgroundTopColor(0.0, 0.0, 0.0);
+Window.SetBackgroundBottomColor(0.0, 0.0, 0.0);
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+
+logo_img = Image("toucharium-logo.png");
+logo_sprite = Sprite(logo_img);
+logo_sprite.SetX(screen_w / 2 - logo_img.GetWidth() / 2);
+logo_sprite.SetY(screen_h * 0.42 - logo_img.GetHeight() / 2);
+logo_sprite.SetZ(10);
+
+watermark_img = Image("watermark.png");
+watermark_sprite = Sprite(watermark_img);
+watermark_sprite.SetX(screen_w / 2 - watermark_img.GetWidth() / 2);
+watermark_sprite.SetY(screen_h * 0.84 - watermark_img.GetHeight() / 2);
+watermark_sprite.SetZ(10);
+
+progress_track_img = Image("progress-track.png");
+progress_fill_img = Image("progress-fill.png");
+
+track_x = screen_w / 2 - progress_track_img.GetWidth() / 2;
+track_y = screen_h * 0.62;
+
+track_sprite = Sprite(progress_track_img);
+track_sprite.SetPosition(track_x, track_y, 12);
+
+fill_sprite = Sprite();
+fill_sprite.SetPosition(track_x, track_y, 13);
+
+fun progress_callback(duration, progress) {
+    if (progress < 0.04) progress = 0.04;
+    if (progress > 1.0) progress = 1.0;
+    w = Math.Int(progress_fill_img.GetWidth() * progress);
+    if (w < 4) w = 4;
+    cropped = progress_fill_img.Crop(0, 0, w, progress_fill_img.GetHeight());
+    fill_sprite.SetImage(cropped);
+}
+
+Plymouth.SetBootProgressFunction(progress_callback);
+
+tick = 0;
+fun refresh_callback() {
+    tick++;
+    pulse = 0.86 + 0.14 * Math.Sin(tick / 20.0);
+    logo_sprite.SetOpacity(pulse);
+}
+
+Plymouth.SetRefreshFunction(refresh_callback);
+
+message_sprite = Sprite();
+message_sprite.SetPosition(screen_w / 2, screen_h * 0.70, 15);
+fun message_callback(text) {
+    img = Image.Text(text, 0.65, 0.65, 0.72, 1.0, "Ubuntu 11");
+    message_sprite.SetImage(img);
+    message_sprite.SetX(screen_w / 2 - img.GetWidth() / 2);
+}
+
+Plymouth.SetMessageFunction(message_callback);

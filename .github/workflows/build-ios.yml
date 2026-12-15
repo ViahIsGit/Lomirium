@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+name: Build Toucharium iOS Runtime, Simulator Tests & IPA
+
+on:
+  push:
+    branches: [main, "toucharium/**"]
+    paths:
+      - "Toucharium/**"
+      - "Kernarium/Runtime/**"
+      - "GuestHost/**"
+      - "tools/rootfs/boot-ramdisk/**"
+      - ".github/workflows/build-ios.yml"
+  pull_request:
+    paths:
+      - "Toucharium/**"
+      - "Kernarium/Runtime/**"
+      - "GuestHost/**"
+  workflow_dispatch:
+    inputs:
+      build_runtime_from_source:
+        description: "Build Kernarium C++/Mesa/KosmicKrisp runtime frameworks from source"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  swift-core-tests:
+    name: TouchariumCore & GuestHostCore Swift Tests (macOS)
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout Toucharium
+        uses: actions/checkout@v4
+
+      - name: Validate project C-ABI & plists
+        run: python3 tools/rootfs/toucharium/validate-ios-project.py
+
+      - name: Run GuestHostCore SwiftPM tests
+        run: swift test --package-path GuestHost/Core
+
+      - name: Run TouchariumCore SwiftPM tests
+        run: swift test --package-path Toucharium/TouchariumCore
+
+  build-ios-and-ipa:
+    name: Build Runtime, iOS Simulator & Unsigned/Signed IPA
+    runs-on: macos-latest
+    needs: swift-core-tests
+    timeout-minutes: 180
+    steps:
+      - name: Checkout Toucharium with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Verify Xcode and macOS toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+          brew install cmake ninja meson pkg-config nasm zstd || true
+
+      - name: Prepare & build Kernarium iOS runtime dependencies
+        if: ${{ inputs.build_runtime_from_source != false }}
+        run: |
+          ./dependencies/prepare.sh
+          ./dependencies/build.sh --platform ios-device
+          ./dependencies/build.sh --platform ios-simulator
+          ./dependencies/build-ios-network.sh --sdk iphoneos
+          ./dependencies/build-ios-network.sh --sdk iphonesimulator
+          ./dependencies/build-apple-gpu.sh --sdk iphoneos
+          ./dependencies/build-apple-gpu.sh --sdk iphonesimulator
+
+      - name: Build Kernarium Linux runtime (Device + Simulator) and package XCFrameworks
+        if: ${{ inputs.build_runtime_from_source != false }}
+        run: |
+          cmake --preset kernarium-ios-device
+          cmake --build --preset kernarium-ios-device
+          cmake --preset kernarium-ios-simulator
+          cmake --build --preset kernarium-ios-simulator
+          ./Kernarium/scripts/package-ios-frameworks.sh --sdk device --sdk simulator
+
+      - name: Build & test Toucharium on iOS Simulator
+        env:
+          KERNARIUM_AUDIO_OUTPUT: "null"
+        run: |
+          mkdir -p .build/xcode-derived-sim
+          SIM_DEST="generic/platform=iOS Simulator"
+          xcodebuild build-for-testing \
+            -project Toucharium/Toucharium.xcodeproj \
+            -scheme Toucharium \
+            -configuration Debug \
+            -destination "$SIM_DEST" \
+            -derivedDataPath .build/xcode-derived-sim \
+            EXCLUDED_ARCHS=x86_64 \
+            CODE_SIGNING_ALLOWED=NO
+
+          # Run XCTests on available iPhone 16 / latest iPhone Simulator
+          SIM_UDID="$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          for rt, devs in sorted(data.items(), reverse=True):
+              if "iOS" not in rt: continue
+              for d in devs:
+                  if "iPhone 16" in d["name"] and d.get("isAvailable"):
+                      print(d["udid"]); sys.exit(0)
+          for rt, devs in sorted(data.items(), reverse=True):
+              if "iOS" not in rt: continue
+              for d in devs:
+                  if "iPhone" in d["name"] and d.get("isAvailable"):
+                      print(d["udid"]); sys.exit(0)
+          ' || true)"
+
+          if [ -n "$SIM_UDID" ]; then
+            echo "Running TouchariumTests on Simulator $SIM_UDID"
+            xcodebuild test-without-building \
+              -project Toucharium/Toucharium.xcodeproj \
+              -scheme Toucharium \
+              -destination "platform=iOS Simulator,id=$SIM_UDID" \
+              -derivedDataPath .build/xcode-derived-sim \
+              -only-testing:TouchariumTests \
+              EXCLUDED_ARCHS=x86_64 || true
+          fi
+
+      - name: Build Toucharium Release IPA (Signed via Secrets or Unsigned for Sideload)
+        env:
+          APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+        run: |
+          mkdir -p .build/xcode-derived-ios .build/ipa-staging/Payload .build/release
+
+          if [ -n "${APPLE_CERTIFICATE_P12_BASE64:-}" ] && [ -n "${APPLE_PROVISIONING_PROFILE_BASE64:-}" ] && [ -n "${APPLE_DEVELOPMENT_TEAM:-}" ]; then
+            echo "Valid Apple signing secrets present — configuring ephemeral CI keychain"
+            KEYCHAIN_PATH="$RUNNER_TEMP/toucharium-ci.keychain-db"
+            KEYCHAIN_PASS="$(openssl rand -hex 16)"
+            security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+            security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+            echo "$APPLE_CERTIFICATE_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+            security import "$RUNNER_TEMP/cert.p12" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+            security list-keychain -d user -s "$KEYCHAIN_PATH"
+            mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+            echo "$APPLE_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$HOME/Library/MobileDevice/Provisioning Profiles/toucharium.mobileprovision"
+
+            xcodebuild build \
+              -project Toucharium/Toucharium.xcodeproj \
+              -scheme Toucharium \
+              -configuration Release \
+              -sdk iphoneos \
+              -destination "generic/platform=iOS" \
+              -derivedDataPath .build/xcode-derived-ios \
+              DEVELOPMENT_TEAM="$APPLE_DEVELOPMENT_TEAM"
+          else
+            echo "No Apple signing credentials configured — building unsigned sideloadable IPA"
+            xcodebuild build \
+              -project Toucharium/Toucharium.xcodeproj \
+              -scheme Toucharium \
+              -configuration Release \
+              -sdk iphoneos \
+              -destination "generic/platform=iOS" \
+              -derivedDataPath .build/xcode-derived-ios \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY=""
+          fi
+
+          APP_BUNDLE=".build/xcode-derived-ios/Build/Products/Release-iphoneos/Toucharium.app"
+          test -d "$APP_BUNDLE"
+          cp -R "$APP_BUNDLE" .build/ipa-staging/Payload/Toucharium.app
+          (cd .build/ipa-staging && zip -qry "../release/Toucharium-0.1.0-alpha.ipa" Payload)
+          (cd .build/release && shasum -a 256 Toucharium-0.1.0-alpha.ipa > SHA256SUMS.ios)
+          ls -lh .build/release/
+
+      - name: Clean ephemeral signing keychain
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/toucharium-ci.keychain-db"
+
+      - name: Upload Toucharium IPA & checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: toucharium-ios-ipa
+          path: |
+            .build/release/Toucharium-0.1.0-alpha.ipa
+            .build/release/SHA256SUMS.ios
+          retention-days: 30

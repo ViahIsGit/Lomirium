@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 507 115" width="507" height="115">
+  <defs>
+    <linearGradient id="tFrameL" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7C3AED"/>
+      <stop offset="50%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#EA580C"/>
+    </linearGradient>
+    <linearGradient id="tOrbL" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#FB923C"/>
+      <stop offset="55%" stop-color="#EA580C"/>
+      <stop offset="100%" stop-color="#A21CAF"/>
+    </linearGradient>
+    <linearGradient id="tHorizonL" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7C3AED"/>
+      <stop offset="100%" stop-color="#4C1D95"/>
+    </linearGradient>
+  </defs>
+  <!-- Toucharium Horizon Emblem -->
+  <g transform="translate(18, 13)">
+    <rect x="4" y="4" width="81" height="81" rx="20" fill="#120E1E"/>
+    <path d="M 16 58 C 25 48 34 44 44.5 44 C 55 44 64 48 73 58 L 73 67 C 73 72.5 68.5 77 63 77 L 26 77 C 20.5 77 16 72.5 16 67 Z" fill="url(#tHorizonL)"/>
+    <path d="M 16 58 C 25 48 34 44 44.5 44 C 55 44 64 48 73 58" fill="none" stroke="#F97316" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.8"/>
+    <circle cx="44.5" cy="36" r="14" fill="none" stroke="url(#tOrbL)" stroke-width="4.2"/>
+    <circle cx="44.5" cy="36" r="5.5" fill="url(#tOrbL)"/>
+    <rect x="4" y="4" width="81" height="81" rx="20" fill="none" stroke="url(#tFrameL)" stroke-width="6.5"/>
+  </g>
+  <!-- Wordmark (light mode surface) -->
+  <text x="122" y="57" font-family="Ubuntu, DejaVu Sans, sans-serif" font-size="35" font-weight="600" letter-spacing="-0.4" fill="#111827">Toucharium <tspan fill="#7C3AED">OS</tspan></text>
+  <text x="124" y="84" font-family="Ubuntu, DejaVu Sans, sans-serif" font-size="13.5" font-weight="400" letter-spacing="0.2" fill="#475569">0.1.0 Alpha Horizon · DKLabs · Ubuntu Touch</text>
+</svg>

@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Toucharium Horizon
+Description=Toucharium OS OLED boot splash by DKLabs
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/toucharium
+ScriptFile=/usr/share/plymouth/themes/toucharium/toucharium.script
