@@ -432,10 +432,11 @@ fi
 run_in_rootfs '
 chmod 0600 /etc/NetworkManager/system-connections/lomirium.nmconnection || exit 1
 chmod 0755 /usr/libexec/lomirium-configure-* || exit 1
-test -s /etc/fscrypt.conf || fscrypt setup --quiet || exit 1
 test -s /etc/fscrypt.conf || exit 1
 test -s /usr/share/glvnd/egl_vendor.d/50_mesa.json || exit 1
 test -s /usr/lib/aarch64-linux-gnu/qt5/plugins/platforms/libqpa-mir1server.so || exit 1
+# The config is from fscrypt setup on ARM64. OverlayFS does not support fscrypt metadata.
+chmod 0644 /etc/fscrypt.conf
 # Enable Toucharium services
 systemctl enable toucharium-device-init.service || true
 systemctl enable toucharium-agent.service || true

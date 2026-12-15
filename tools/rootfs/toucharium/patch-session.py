@@ -44,3 +44,16 @@ wrapper = root / "usr/share/ubuntu-touch-session/lsc-wrapper"
 wrapper.write_text(wrapper.read_text().replace(
     "export LD_PRELOAD=libtls-padding.so",
     "if [ -r /usr/lib/aarch64-linux-gnu/libtls-padding.so ]; then export LD_PRELOAD=libtls-padding.so; fi"))
+
+# LightDM starts its fallback greeter outside the phablet user manager.
+greeter = root / "usr/bin/lomiri-greeter-wrapper"
+source = greeter.read_text()
+marker = "export MIR_SERVER_ENABLE_MIRCLIENT=1"
+if marker not in source:
+    raise SystemExit("Review changed LightDM greeter wrapper")
+greeter.write_text(source.replace(marker, marker + """
+if [ -r /run/toucharium-graphics.env ]; then
+    set -a
+    . /run/toucharium-graphics.env
+    set +a
+fi"""))

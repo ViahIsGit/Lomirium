@@ -323,7 +323,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: .build/kernarium-xcframeworks
-          key: macos-ios-xcfw-v1-${{ hashFiles('darwin/**', 'Kernarium/Runtime/**', 'Kernarium/scripts/package-ios-frameworks.sh', 'tools/rootfs/boot-ramdisk/init', 'kernel/mainline-6.18/config/**') }}
+          key: macos-ios-xcfw-v1-${{ hashFiles('darwin/**', 'Kernarium/PrivacyManifests/**', 'Kernarium/Runtime/**', 'Kernarium/scripts/package-ios-frameworks.sh', 'tools/rootfs/boot-ramdisk/init', 'kernel/mainline-6.18/config/**') }}
 
       - name: Build Kernarium Linux iOS device runtime and package XCFrameworks
         if: steps.cache-xcframeworks.outputs.cache-hit != 'true'
@@ -338,7 +338,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: .build/kernarium-xcframeworks
-          key: macos-ios-xcfw-v1-${{ hashFiles('darwin/**', 'Kernarium/Runtime/**', 'Kernarium/scripts/package-ios-frameworks.sh', 'tools/rootfs/boot-ramdisk/init', 'kernel/mainline-6.18/config/**') }}
+          key: macos-ios-xcfw-v1-${{ hashFiles('darwin/**', 'Kernarium/PrivacyManifests/**', 'Kernarium/Runtime/**', 'Kernarium/scripts/package-ios-frameworks.sh', 'tools/rootfs/boot-ramdisk/init', 'kernel/mainline-6.18/config/**') }}
 
       - name: Build Lomirium Release ARM64 IPA (Signed via Secrets or Unsigned for Sideload)
         env:
