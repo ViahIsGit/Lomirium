@@ -411,8 +411,22 @@ echo "=== [6/8] Installing Toucharium mainline overlay, persistent branding & vi
 rsync -aK "$SCRIPT_DIR/overlay/" "$ROOTFS/"
 chmod 0755 "$ROOTFS/usr/local/bin/toucharium-agent" "$ROOTFS/usr/local/libexec/toucharium-device-init"
 
-# Apply persistent Toucharium OS branding (Horizon — 0.1.0 Alpha by DKLabs)
+# Apply persistent Lomirium OS branding (Horizon — 0.1.0 Alpha by DKLabs)
 bash "$SCRIPT_DIR/apply-branding.sh" --root "$ROOTFS"
+
+# Build and install Mir GBM compatibility shim (GPL-2.0-or-later)
+if [ -f "$SCRIPT_DIR/gpu-compat/mir_gpu_compat.c" ]; then
+    mkdir -p "$ROOTFS/usr/lib/aarch64-linux-gnu"
+    if [ "$(uname -m)" = "aarch64" ]; then
+        MIR_CC="gcc"
+    else
+        MIR_CC="aarch64-linux-gnu-gcc"
+    fi
+    "$MIR_CC" -shared -fPIC -O2 -Wall -Wextra \
+        -o "$ROOTFS/usr/lib/aarch64-linux-gnu/liblomirium-mir-gpu.so" \
+        "$SCRIPT_DIR/gpu-compat/mir_gpu_compat.c" -ldl -lpthread
+    chmod 0755 "$ROOTFS/usr/lib/aarch64-linux-gnu/liblomirium-mir-gpu.so"
+fi
 
 run_in_rootfs '
 # Enable Toucharium services
@@ -571,8 +585,13 @@ echo "Compressing $TAR_ZST (zstd -10)..."
 zstd -T0 -10 -f -o "$TAR_ZST" "$TAR_RAW"
 
 if [ "$SKIP_EROFS" != "1" ]; then
-    echo "Building $EROFS_IMG from tar stream (mkfs.erofs --tar=f -zlz4hc,9)..."
-    mkfs.erofs --tar=f -zlz4hc,9 "$EROFS_IMG" "$TAR_RAW"
+    if [ "$IS_ROOT" -eq 1 ]; then
+        echo "Building $EROFS_IMG directly from rootfs tree (mkfs.erofs -zlz4hc,9)..."
+        mkfs.erofs -zlz4hc,9 "$EROFS_IMG" "$ROOTFS"
+    else
+        echo "Building $EROFS_IMG from tar stream (mkfs.erofs --tar=f -zlz4hc,9)..."
+        mkfs.erofs --tar=f -zlz4hc,9 "$EROFS_IMG" "$TAR_RAW"
+    fi
     fsck.erofs "$EROFS_IMG"
 fi
 

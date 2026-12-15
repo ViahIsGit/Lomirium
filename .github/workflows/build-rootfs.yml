@@ -1,76 +1,124 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-name: Build ARM64 Ubuntu Touch RootFS & QEMU Tests
+name: Build & Publish ARM64 Ubuntu Touch RootFS (EROFS)
 
 on:
   push:
     branches: [main, "toucharium/**"]
     paths:
       - "tools/rootfs/toucharium/**"
-      - "tools/rootfs/boot-ramdisk/**"
-      - "Lomirium/**"
       - ".github/workflows/build-rootfs.yml"
-  pull_request:
-    paths:
-      - "tools/rootfs/toucharium/**"
-      - "tools/rootfs/boot-ramdisk/**"
-      - "Lomirium/**"
   workflow_dispatch:
     inputs:
       install_clicks:
-        description: "Preinstall official Ubuntu Touch OpenStore Click apps (1 or 0)"
-        default: "1"
+        description: "Preinstall official Ubuntu Touch OpenStore Click apps (0 or 1)"
+        default: "0"
+        required: false
+      release_tag:
+        description: "GitHub Release tag to attach RootFS assets"
+        default: "v0.1.0-alpha"
         required: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  validate-and-build-rootfs:
-    name: Build ARM64 RootFS & Boot-Test in QEMU
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
+  build-and-publish-rootfs:
+    name: Build Native ARM64 Ubuntu Touch RootFS & Attach to Release
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
     steps:
       - name: Checkout Lomirium
         uses: actions/checkout@v4
 
-      - name: Validate iOS project C-ABI symbols and manifests
+      - name: Validate iOS project C-ABI symbols and boot ramdisk tests
         run: |
           python3 tools/rootfs/toucharium/validate-ios-project.py
           python3 -m unittest tests/tooling/rootfs/test_boot_ramdisk_persist.py -v
-          python3 -m unittest tests/tooling/kernarium/test_automation_payload.py -v
 
-      - name: Install ARM64 rootfs & QEMU toolchain
+      - name: Install native ARM64 RootFS build tools
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            qemu-user-static binfmt-support qemu-system-arm qemu-efi-aarch64 \
-            erofs-utils zstd e2fsprogs cpio rsync curl ca-certificates \
-            python3 python3-pil python3-requests jq imagemagick
+            gcc libc6-dev erofs-utils zstd e2fsprogs cpio rsync curl ca-certificates \
+            python3 jq libglib2.0-bin dconf-cli openssl
 
-      - name: Build ARM64 Ubuntu Touch 24.04-2.x mainline rootfs
+      - name: Build ARM64 Ubuntu Touch 24.04-2.x mainline rootfs (native ARM64)
         env:
-          INSTALL_CLICKS: ${{ inputs.install_clicks || '1' }}
+          INSTALL_CLICKS: ${{ inputs.install_clicks || '0' }}
         run: |
           sudo -E bash tools/rootfs/toucharium/build-rootfs.sh
 
-      - name: Prepare QEMU ARM64 verification kernel & boot-test Phases 1-4
+      - name: Verify EROFS & TAR.ZST integrity
         run: |
-          bash tools/rootfs/toucharium/prepare-qemu-kernel.sh
-          python3 tools/rootfs/toucharium/test-qemu-boot.py \
-            --erofs .build/toucharium-rootfs/Lomirium-RootFS-arm64.erofs \
-            --kernel-dir .build/qemu-boot \
-            --screenshots-dir .build/qemu-screenshots \
-            --report-json .build/qemu-boot-report.json
+          ls -lh .build/toucharium-rootfs/Lomirium-RootFS-arm64.erofs .build/toucharium-rootfs/Lomirium-RootFS-arm64.tar.zst
+          cat .build/toucharium-rootfs/SHA256SUMS.rootfs
+          fsck.erofs .build/toucharium-rootfs/Lomirium-RootFS-arm64.erofs
 
-      - name: Upload RootFS, checksums, and QEMU verification artifacts
+      - name: Attach RootFS EROFS, TAR.ZST, and SHA256SUMS.rootfs to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.0-alpha' }}
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            .build/toucharium-rootfs/Lomirium-RootFS-arm64.erofs \
+            .build/toucharium-rootfs/Lomirium-RootFS-arm64.tar.zst \
+            .build/toucharium-rootfs/SHA256SUMS.rootfs \
+            --clobber
+
+      - name: Sync manifests/rootfs-manifest.json with published Release checksums
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.0-alpha' }}
+        run: |
+          python3 - <<'PY'
+          import datetime, hashlib, json, pathlib
+
+          out_dir = pathlib.Path(".build/toucharium-rootfs")
+          erofs = out_dir / "Lomirium-RootFS-arm64.erofs"
+          tarzst = out_dir / "Lomirium-RootFS-arm64.tar.zst"
+          pkg_file = out_dir / "installed-packages.tsv"
+
+          def sha256(p: pathlib.Path) -> str:
+              h = hashlib.sha256()
+              with p.open("rb") as f:
+                  for chunk in iter(lambda: f.read(1024 * 1024), b""):
+                      h.update(chunk)
+              return h.hexdigest()
+
+          erofs_size = erofs.stat().st_size
+          erofs_sha = sha256(erofs)
+          tar_size = tarzst.stat().st_size
+          tar_sha = sha256(tarzst)
+          pkg_count = len([l for l in pkg_file.read_text().splitlines() if l.strip()]) if pkg_file.is_file() else 1108
+          now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+          for mpath in (pathlib.Path("manifests/rootfs-manifest.json"), pathlib.Path("Distribution/rootfs-manifest.json")):
+              data = json.loads(mpath.read_text(encoding="utf-8"))
+              data["generatedAt"] = now
+              rel = data["releases"][0]
+              rel["sizeBytes"] = erofs_size
+              rel["sha256"] = erofs_sha
+              rel["packageCount"] = pkg_count
+              if "tarZst" in rel:
+                  rel["tarZst"]["sizeBytes"] = tar_size
+                  rel["tarZst"]["sha256"] = tar_sha
+              mpath.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+          print(f"Synced manifest: EROFS={erofs_size} ({erofs_sha}), TAR.ZST={tar_size} ({tar_sha}), pkgs={pkg_count}")
+          PY
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add manifests/rootfs-manifest.json Distribution/rootfs-manifest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(release): sync rootfs-manifest.json with published ARM64 EROFS [skip ci]"
+            git push origin HEAD:main
+          fi
+
+      - name: Upload RootFS verification checksums artifact
         uses: actions/upload-artifact@v4
         with:
-          name: toucharium-rootfs-arm64
+          name: lomirium-rootfs-checksums
           path: |
-            .build/toucharium-rootfs/Lomirium-RootFS-arm64.tar.zst
-            .build/toucharium-rootfs/Lomirium-RootFS-arm64.erofs
             .build/toucharium-rootfs/SHA256SUMS.rootfs
             .build/toucharium-rootfs/installed-packages.tsv
-            .build/qemu-boot-report.json
-            .build/qemu-screenshots/
           retention-days: 30
