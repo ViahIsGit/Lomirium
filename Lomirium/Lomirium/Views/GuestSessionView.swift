@@ -44,7 +44,7 @@ struct GuestSessionView: View {
             .ignoresSafeArea(controller.configuration.fullscreenPreferred ? .all : [])
 
             if controller.sessionState == .booting {
-                bootingOverlay
+                BootingOverlayCard(controller: controller)
             } else if case .failed(let message) = controller.sessionState {
                 failedOverlay(message: message)
             }
@@ -95,29 +95,6 @@ struct GuestSessionView: View {
         } message: {
             Text(controller.bannerMessage ?? "")
         }
-    }
-
-    private var bootingOverlay: some View {
-        VStack(spacing: 12) {
-            ProgressView()
-                .controlSize(.large)
-                .tint(LomiriumTheme.accentOrange)
-            Text("Starting Ubuntu Touch")
-                .font(.headline)
-                .foregroundStyle(LomiriumTheme.textPrimary)
-            Text("Linux 6.18 UML • systemd • D-Bus • Mir • Lomiri")
-                .font(.caption)
-                .foregroundStyle(LomiriumTheme.textSecondary)
-            Button("Open Kernel Console") {
-                controller.presentSheet(.developerTools)
-            }
-            .font(.caption.weight(.semibold))
-            .buttonStyle(.bordered)
-            .tint(LomiriumTheme.accentPurple)
-        }
-        .padding(20)
-        .touchariumGlassCard(cornerRadius: 22)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func failedOverlay(message: String) -> some View {
@@ -272,5 +249,53 @@ struct GuestSessionView: View {
             }
         }
         .padding(.top, 8)
+    }
+}
+
+/// Isolated subview so 4 Hz live kernel console updates only redraw this card
+/// without re-evaluating `GuestDisplayView` or triggering `MTKView` layout passes.
+private struct BootingOverlayCard: View {
+    var controller: LomiriumRuntimeController
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ProgressView()
+                .controlSize(.large)
+                .tint(LomiriumTheme.accentOrange)
+            Text("Starting Ubuntu Touch")
+                .font(.headline)
+                .foregroundStyle(LomiriumTheme.textPrimary)
+            Text("Linux 6.18 UML • systemd • D-Bus • Mir • Lomiri")
+                .font(.caption)
+                .foregroundStyle(LomiriumTheme.textSecondary)
+
+            if !controller.recentConsoleTail.isEmpty {
+                Text(controller.recentConsoleTail)
+                    .font(.system(.caption2, design: .monospaced))
+                    .foregroundStyle(LomiriumTheme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .lineLimit(6)
+                    .padding(10)
+                    .background(LomiriumTheme.oledBlack.opacity(0.75), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+
+            HStack(spacing: 10) {
+                Button("Open Kernel Console") {
+                    controller.presentSheet(.developerTools)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(LomiriumTheme.accentPurple)
+
+                Button("Hide / Home") {
+                    controller.showGuestSession = false
+                }
+                .buttonStyle(.bordered)
+            }
+            .font(.caption.weight(.semibold))
+        }
+        .padding(20)
+        .padding(.horizontal, 12)
+        .touchariumGlassCard(cornerRadius: 22)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

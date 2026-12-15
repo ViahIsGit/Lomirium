@@ -47,41 +47,44 @@ enum LomiriumModalSheet: String, Identifiable {
     var id: String { rawValue }
 }
 
-/// Captures a throttled PNG thumbnail from `kernarium_runtime_set_frame_sink`
-/// so HomeView displays a genuine preview of the last Ubuntu Touch session
-/// without blocking the runtime display thread on PNG encoding or disk I/O.
-nonisolated private final class SessionPreviewSinkBox: @unchecked Sendable {
-    let previewURL: URL
-    private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
-    private let encodeQueue = DispatchQueue(label: "space.dksocial.lomirium.preview", qos: .utility)
+/// Thread-safe accumulator that absorbs high-frequency ttyS0 chunks off the main thread
+/// so kernel boot bursts never flood `@MainActor` or freeze SwiftUI.
+nonisolated private final class ConsoleChunkAccumulator: @unchecked Sendable {
     private let lock = NSLock()
-    private var lastCaptureTime: TimeInterval = 0
-    var onPreviewUpdated: (@Sendable () -> Void)?
+    private var pendingChunks: [Data] = []
+    private var pendingBytes = 0
+    private let maxPendingBytes = 256 * 1024
 
-    init(previewURL: URL) {
-        self.previewURL = previewURL
+    func enqueue(_ data: Data) {
+        guard !data.isEmpty else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        if pendingBytes + data.count > maxPendingBytes {
+            pendingChunks.removeAll(keepingCapacity: true)
+            pendingBytes = 0
+        }
+        pendingChunks.append(data)
+        pendingBytes += data.count
     }
 
-    func handlePixelBuffer(_ rawBuffer: UnsafeMutableRawPointer?) {
-        guard let rawBuffer else { return }
-        let now = Date().timeIntervalSinceReferenceDate
+    func drain() -> Data? {
         lock.lock()
-        let shouldCapture = (now - lastCaptureTime) >= 4.0
-        if shouldCapture { lastCaptureTime = now }
-        lock.unlock()
-        guard shouldCapture else { return }
-
-        let pixelBuffer = Unmanaged<CVPixelBuffer>.fromOpaque(rawBuffer).takeUnretainedValue()
-        let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
-        guard let cgImage = ciContext.createCGImage(ciImage, from: ciImage.extent) else { return }
-        let targetURL = previewURL
-        let callback = onPreviewUpdated
-        encodeQueue.async {
-            let uiImage = UIImage(cgImage: cgImage)
-            guard let png = uiImage.pngData() else { return }
-            try? png.write(to: targetURL, options: .atomic)
-            callback?()
+        defer { lock.unlock() }
+        guard !pendingChunks.isEmpty else { return nil }
+        var combined = Data(capacity: pendingBytes)
+        for chunk in pendingChunks {
+            combined.append(chunk)
         }
+        pendingChunks.removeAll(keepingCapacity: true)
+        pendingBytes = 0
+        return combined
+    }
+
+    func clear() {
+        lock.lock()
+        pendingChunks.removeAll(keepingCapacity: true)
+        pendingBytes = 0
+        lock.unlock()
     }
 }
 
@@ -136,18 +139,27 @@ final class LomiriumRuntimeController {
         activeHomeSheet != nil || activeSessionSheet != nil
     }
 
-    private var pendingSheetAfterDismiss: LomiriumModalSheet?
-    private var pendingBootAfterDismiss: Bool?
-    private var currentMetalView: GuestMetalView?
-    private var currentDisplayGeometry: GuestDisplayGeometry?
-    private var telemetryCalculator = TelemetryCalculator()
-    private var telemetryTask: Task<Void, Never>?
-    private var previewSinkBox: SessionPreviewSinkBox?
-    private var retainedPreviewSinkPointer: UnsafeMutableRawPointer?
-    private var isQuiesced = false
-    private var restartPending = false
-    nonisolated(unsafe) private var thermalObserver: NSObjectProtocol?
-    private let hapticImpact = UIImpactFeedbackGenerator(style: .light)
+    var recentConsoleTail: String {
+        consoleBuffer.lines.suffix(6).joined(separator: "\n")
+    }
+
+    // Internal non-UI state MUST be @ObservationIgnored so UIKit layout callbacks
+    // (attachMetalView / reportLayout) never trigger recursive SwiftUI re-render loops.
+    @ObservationIgnored private var pendingSheetAfterDismiss: LomiriumModalSheet?
+    @ObservationIgnored private var pendingBootAfterDismiss: Bool?
+    @ObservationIgnored private weak var currentMetalView: GuestMetalView?
+    @ObservationIgnored private var currentDisplayGeometry: GuestDisplayGeometry?
+    @ObservationIgnored private var isVMThreadRunning = false
+    @ObservationIgnored private var launchScheduled = false
+    @ObservationIgnored private var runtimeThread: Thread?
+    @ObservationIgnored private var telemetryCalculator = TelemetryCalculator()
+    @ObservationIgnored private var telemetryTask: Task<Void, Never>?
+    @ObservationIgnored private var consoleFlushTask: Task<Void, Never>?
+    @ObservationIgnored private let consoleAccumulator = ConsoleChunkAccumulator()
+    @ObservationIgnored private var isQuiesced = false
+    @ObservationIgnored private var restartPending = false
+    @ObservationIgnored nonisolated(unsafe) private var thermalObserver: NSObjectProtocol?
+    @ObservationIgnored private let hapticImpact = UIImpactFeedbackGenerator(style: .light)
 
     private final class HardwareSinkAdapter: GuestHardwareSink {
         weak var controller: LomiriumRuntimeController?
@@ -173,7 +185,7 @@ final class LomiriumRuntimeController {
         }
     }
 
-    private let hardwareSink = HardwareSinkAdapter()
+    @ObservationIgnored private let hardwareSink = HardwareSinkAdapter()
 
     init() {
         // Store guest images and disks under Library/Lomirium (never "Application Support"),
@@ -301,10 +313,9 @@ final class LomiriumRuntimeController {
     }
 
     private func configureRuntimeHandlers() {
-        kernarium_runtime_loader_set_console_output_handler { [weak self] data in
-            Task { @MainActor [weak self] in
-                self?.consoleBuffer.append(data)
-            }
+        let accumulator = consoleAccumulator
+        kernarium_runtime_loader_set_console_output_handler { data in
+            accumulator.enqueue(data)
         }
         kernarium_runtime_loader_set_restart_handler { [weak self] event, count in
             Task { @MainActor [weak self] in
@@ -338,6 +349,28 @@ final class LomiriumRuntimeController {
                     self.hardwareInput.androidCapsLock(lit: on)
                 }
             }
+        }
+    }
+
+    private func startConsoleFlushLoop() {
+        consoleFlushTask?.cancel()
+        consoleFlushTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard let self else { break }
+                if let chunk = self.consoleAccumulator.drain() {
+                    self.consoleBuffer.append(chunk)
+                }
+                if !self.isVMThreadRunning && !self.launchScheduled {
+                    break
+                }
+            }
+        }
+    }
+
+    private func flushPendingConsoleNow() {
+        if let chunk = consoleAccumulator.drain() {
+            consoleBuffer.append(chunk)
         }
     }
 
@@ -447,19 +480,27 @@ final class LomiriumRuntimeController {
     func attachMetalView(_ view: GuestMetalView, geometry: GuestDisplayGeometry) {
         currentMetalView = view
         currentDisplayGeometry = geometry
-        if sessionState == .booting && !isVMThreadRunning {
-            launchGuestThread(on: view, geometry: geometry)
+        guard sessionState == .booting, !isVMThreadRunning, !launchScheduled else { return }
+        launchScheduled = true
+        // Defer out of UIKit's layoutSubviews/updateUIViewController pass so SwiftUI never
+        // re-enters layout while state transitions occur.
+        DispatchQueue.main.async { [weak self, weak view] in
+            guard let self else { return }
+            guard self.sessionState == .booting, !self.isVMThreadRunning, let liveView = view else {
+                self.launchScheduled = false
+                return
+            }
+            let liveGeom = self.currentDisplayGeometry ?? geometry
+            self.launchGuestThread(on: liveView, geometry: liveGeom)
         }
     }
 
     func clearDetachedMetalViewIfIdle() {
-        if !isVMThreadRunning && currentMetalView?.window == nil {
+        if !isVMThreadRunning && !launchScheduled && currentMetalView?.window == nil {
             currentMetalView = nil
             currentDisplayGeometry = nil
         }
     }
-
-    private var isVMThreadRunning = false
 
     func startUbuntuTouch(recoveryMode: Bool = false) {
         guard !sessionState.isActive else {
@@ -472,10 +513,27 @@ final class LomiriumRuntimeController {
         }
         guard LomiriumStorageManager.isUsableUBDPath(rootfsURL.path) else {
             sessionState = .failed("RootFS path contains characters unsupported by UBD: \(rootfsURL.path)")
+            showGuestSession = true
             return
         }
         guard LomiriumStorageManager.isUsableUBDPath(storage.userDataDiskURL.path) else {
             sessionState = .failed("Persistent disk path contains characters unsupported by UBD: \(storage.userDataDiskURL.path)")
+            showGuestSession = true
+            return
+        }
+
+        let clampedConfig = configuration.clamped(to: hostLimits)
+        let ceilingMiB = kernarium_runtime_loader_guest_memory_ceiling_mib()
+        guard kernarium_runtime_loader_guest_memory_admitted(clampedConfig.guestMemoryMiB) != 0 else {
+            let msg: String
+            if ceilingMiB == 0 {
+                msg = "This sideloaded build lacks iOS Extended Virtual Addressing / Increased Memory Limit entitlements (memory ceiling = 0 MiB). Re-sign with a provisioning profile that includes Extended Virtual Addressing or test with a paid developer profile."
+            } else {
+                msg = "Host iOS memory ceiling (\(ceilingMiB) MiB) refused requested \(clampedConfig.guestMemoryMiB) MiB RAM. Lower Guest RAM in Settings -> Performance and try again."
+            }
+            consoleBuffer.append("\n[Lomirium] Refused before boot: \(msg)\n")
+            sessionState = .failed(msg)
+            showGuestSession = true
             return
         }
 
@@ -483,6 +541,7 @@ final class LomiriumRuntimeController {
             _ = try storage.ensureUserDataDisk(sizeGiB: configuration.virtualDiskGiB)
         } catch {
             sessionState = .failed("Failed to prepare virtual disk: \(error.localizedDescription)")
+            showGuestSession = true
             return
         }
 
@@ -495,24 +554,39 @@ final class LomiriumRuntimeController {
             currentDisplayGeometry = nil
         }
 
+        launchScheduled = false
         sessionState = .booting
         showGuestSession = true
         consoleBuffer.append(
             "\n=== Lomirium \(LomiriumIdentity.version) (\(LomiriumIdentity.codename)) — Booting \(installedSystem?.displayName ?? "Ubuntu Touch") ===\n"
         )
+        consoleBuffer.append("[Lomirium] Host: \(memoryEntitlementsSummary) (ceiling=\(ceilingMiB) MiB)\n")
+        consoleBuffer.append("[Lomirium] RootFS: \(rootfsURL.lastPathComponent) | Disk: \(configuration.virtualDiskGiB) GiB\n")
 
         if let view = currentMetalView, view.window != nil, let geom = currentDisplayGeometry {
-            launchGuestThread(on: view, geometry: geom)
+            launchScheduled = true
+            DispatchQueue.main.async { [weak self, weak view] in
+                guard let self, let liveView = view, self.sessionState == .booting, !self.isVMThreadRunning else {
+                    self?.launchScheduled = false
+                    return
+                }
+                self.launchGuestThread(on: liveView, geometry: geom)
+            }
         }
     }
 
     private func launchGuestThread(on metalView: GuestMetalView, geometry: GuestDisplayGeometry) {
-        guard !isVMThreadRunning else { return }
+        guard !isVMThreadRunning else {
+            launchScheduled = false
+            return
+        }
         guard ensureRuntimeSelected() else {
-            sessionState = .failed("Kernarium Linux runtime framework (KRuntime_6_18_4K) is not embedded in this build.")
+            launchScheduled = false
+            sessionState = .failed("Kernarium Linux runtime framework (KRuntime_6_18_4K) is not embedded or failed to load.")
             return
         }
         guard let rootfsURL = storage.activeRootFSURL() else {
+            launchScheduled = false
             sessionState = .failed("Installed Ubuntu Touch rootfs image not found.")
             return
         }
@@ -527,7 +601,7 @@ final class LomiriumRuntimeController {
         // Reset one-shot recovery mode flag after capturing it for this boot
         if configuration.nextBootRecoveryMode {
             configuration.nextBootRecoveryMode = false
-            saveConfiguration()
+            try? storage.saveConfiguration(configuration)
         }
 
         // Configure microphone state (never prompts implicitly)
@@ -535,10 +609,8 @@ final class LomiriumRuntimeController {
             (configSnapshot.microphoneEnabled && microphoneAccessGranted) ? 1 : 0
         )
 
-        // Attach frame mirror sink for real last-session preview PNG
-        installPreviewFrameSink()
-
         isVMThreadRunning = true
+        launchScheduled = false
         hardwareInput.isActive = configSnapshot.hardwareKeyboardAndPointerEnabled
         if configSnapshot.hardwareKeyboardAndPointerEnabled {
             _ = kernarium_runtime_loader_set_input_connected(Int32(KERNARIUM_RUNTIME_INPUT_KEYBOARD), true)
@@ -552,18 +624,31 @@ final class LomiriumRuntimeController {
             try? storage.saveInstalledMetadata(meta)
         }
 
-        let rawW = geometry.pixelSize.width.isFinite ? geometry.pixelSize.width : 360.0
-        let rawH = geometry.pixelSize.height.isFinite ? geometry.pixelSize.height : 640.0
-        let width = UInt32(max(360.0, min(4096.0, rawW)))
-        let height = UInt32(max(640.0, min(4096.0, rawH)))
+        let bounded = GuestInputCoordinateSpace.boundedDisplaySize(geometry.pixelSize)
+        let width = max(360, UInt32(bounded.width.rounded(.down)))
+        let height = max(640, UInt32(bounded.height.rounded(.down)))
         let dpi = max(160, geometry.dotsPerInch)
+        metalView.setGuestDisplay(width: width, height: height)
+        UIApplication.shared.isIdleTimerDisabled = true
 
+        consoleBuffer.append(
+            "[Lomirium] Launching KRuntime_6_18_4K (\(width)x\(height) @ \(dpi) DPI, \(configSnapshot.guestMemoryMiB) MiB RAM, \(configSnapshot.vcpuCount) vCPUs, engine=\(engineValue), flags=0x\(String(linuxFlags, radix: 16)))...\n"
+        )
+
+        startConsoleFlushLoop()
         startTelemetryPolling()
 
-        DispatchQueue.global(qos: .userInteractive).async { [weak self] in
-            let exitCode: Int32 = rootfsURL.path.withCString { rootfsC in
-                overlayURL.path.withCString { overlayC in
-                    sessionRecordURL.path.withCString { recordC in
+        // Match upstream Kernarium: run the UML runtime on its own dedicated Thread
+        // (off GCD's cooperative/userInteractive pools so UIKit's main thread stays 100% responsive).
+        nonisolated(unsafe) let targetView = metalView
+        let rootfsPath = rootfsURL.path
+        let overlayPath = overlayURL.path
+        let recordPath = sessionRecordURL.path
+
+        let worker = Thread { [weak self] in
+            let exitCode: Int32 = rootfsPath.withCString { rootfsC in
+                overlayPath.withCString { overlayC in
+                    recordPath.withCString { recordC in
                         var boot = kernarium_runtime_boot()
                         boot.struct_size = UInt32(MemoryLayout<kernarium_runtime_boot>.size)
                         boot.width = width
@@ -580,7 +665,7 @@ final class LomiriumRuntimeController {
                         boot.session_record_path = recordC
                         boot.use_jit = engineValue
                         boot.linux_boot_flags = linuxFlags
-                        return kernarium_runtime_loader_run(metalView, &boot)
+                        return kernarium_runtime_loader_run(targetView, &boot)
                     }
                 }
             }
@@ -590,10 +675,15 @@ final class LomiriumRuntimeController {
                 self.handleGuestExit(status: exitCode)
             }
         }
+        worker.name = "lomirium-uml-launcher"
+        worker.qualityOfService = .userInitiated
+        worker.stackSize = 4 * 1024 * 1024
+        runtimeThread = worker
+        worker.start()
 
-        // Transition booting -> running once runtime starts streaming frames / console
+        // Transition booting -> running once runtime has initialized
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: .seconds(3))
             if self?.sessionState == .booting && self?.isVMThreadRunning == true {
                 self?.sessionState = .running
             }
@@ -602,12 +692,18 @@ final class LomiriumRuntimeController {
 
     private func handleGuestExit(status: Int32) {
         isVMThreadRunning = false
+        launchScheduled = false
+        runtimeThread = nil
         hardwareInput.isActive = false
+        UIApplication.shared.isIdleTimerDisabled = false
         stopTelemetryPolling()
-        removePreviewFrameSink()
+        consoleFlushTask?.cancel()
+        consoleFlushTask = nil
+        flushPendingConsoleNow()
 
         lastExitStatus = status
         sessionRecordSummary = Self.readSessionRecord(from: storage.sessionRecordURL)
+        consoleBuffer.append("\n[Lomirium] Runtime exited with status \(status)\(sessionRecordSummary.map { " (\($0))" } ?? "").\n")
         lastPreviewImage = Self.loadPreviewImage(from: storage.sessionPreviewURL)
         refreshStorageState()
 
@@ -629,7 +725,8 @@ final class LomiriumRuntimeController {
         } else if status == Int32(KERNARIUM_RUNTIME_RESULT_RESTART_LOOP) {
             sessionState = .failed("Guest restarted repeatedly in a crash loop. Boot into Recovery Mode from Developer Tools to inspect logs.")
         } else {
-            sessionState = .failed("Guest exited with status \(status). Open Kernel Console in Developer Tools for details.")
+            let recordNote = sessionRecordSummary.map { " (\($0))" } ?? ""
+            sessionState = .failed("Guest exited with status \(status)\(recordNote). Open Kernel Console in Developer Tools for details.")
         }
     }
 
@@ -704,40 +801,7 @@ final class LomiriumRuntimeController {
         }
     }
 
-    // MARK: - Frame Preview Sink & Telemetry
-
-    private func installPreviewFrameSink() {
-        removePreviewFrameSink()
-        let box = SessionPreviewSinkBox(previewURL: storage.sessionPreviewURL)
-        box.onPreviewUpdated = { [weak self] in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.lastPreviewImage = Self.loadPreviewImage(from: self.storage.sessionPreviewURL)
-            }
-        }
-        let ptr = Unmanaged.passRetained(box).toOpaque()
-        previewSinkBox = box
-        retainedPreviewSinkPointer = ptr
-        _ = kernarium_runtime_loader_set_frame_sink(
-            { context, pixelBuffer in
-                guard let context else { return }
-                let sinkBox = Unmanaged<SessionPreviewSinkBox>.fromOpaque(context).takeUnretainedValue()
-                sinkBox.handlePixelBuffer(pixelBuffer)
-            },
-            ptr,
-            480,
-            1
-        )
-    }
-
-    private func removePreviewFrameSink() {
-        _ = kernarium_runtime_loader_set_frame_sink(nil, nil, 0, 0)
-        if let ptr = retainedPreviewSinkPointer {
-            Unmanaged<SessionPreviewSinkBox>.fromOpaque(ptr).release()
-            retainedPreviewSinkPointer = nil
-        }
-        previewSinkBox = nil
-    }
+    // MARK: - Telemetry
 
     private func startTelemetryPolling() {
         telemetryTask?.cancel()
@@ -746,6 +810,12 @@ final class LomiriumRuntimeController {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self, self.isVMThreadRunning else { break }
+                // Only query runtime telemetry mutexes when HUD or Developer Tools are actually visible.
+                let needsPoll = self.showPerformanceHUD
+                    || self.activeSessionSheet == .developerTools
+                    || self.activeHomeSheet == .developerTools
+                guard needsPoll else { continue }
+
                 let thermal = Self.currentThermalLevel()
                 let resMode = self.configuration.resolutionMode
                 let polled: RawTelemetryPoll? = await Task.detached(priority: .utility) {

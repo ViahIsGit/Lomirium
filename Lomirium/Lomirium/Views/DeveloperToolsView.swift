@@ -59,9 +59,6 @@ struct DeveloperToolsView: View {
             .onAppear {
                 exportFileURL = controller.exportDiagnosticsReportURL()
             }
-            .onChange(of: controller.consoleBuffer.lines.count) { _, _ in
-                exportFileURL = controller.exportDiagnosticsReportURL()
-            }
         }
         .preferredColorScheme(.dark)
     }
