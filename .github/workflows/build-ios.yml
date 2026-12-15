@@ -158,8 +158,9 @@ jobs:
           path: |
             .build/dependencies
             .build/dependency-cache
-          key: macos-ios-deps-v2-${{ hashFiles('dependencies/manifest.tsv', 'dependencies/patches/**', 'dependencies/build-apple-gpu.sh') }}
+          key: macos-ios-deps-v3-${{ hashFiles('dependencies/manifest.tsv', 'dependencies/patches/**', 'dependencies/build-apple-gpu.sh') }}
           restore-keys: |
+            macos-ios-deps-v3-
             macos-ios-deps-v2-
 
       - name: Restore cached Darwin UML Linux 6.18 kernel artifact
@@ -200,8 +201,8 @@ jobs:
             ./dependencies/build-apple-gpu.sh --platform ios --jobs "$JOBS"
           fi
 
-          if ! ./dependencies/build-kernel-host-tools.sh --verify-only 2>/dev/null; then
-            ./dependencies/prepare.sh --archive-manifest dependencies/kernel-host-tools/archives.tsv
+          if ! ./dependencies/build-kernel-host-tools.sh --verify-only; then
+            ./dependencies/prepare.sh --product kernel-host-tools --archive-manifest dependencies/kernel-host-tools/archives.tsv
             ./dependencies/build-kernel-host-tools.sh --jobs "$JOBS"
           fi
 
@@ -212,7 +213,7 @@ jobs:
           path: |
             .build/dependencies
             .build/dependency-cache
-          key: macos-ios-deps-v2-${{ hashFiles('dependencies/manifest.tsv', 'dependencies/patches/**', 'dependencies/build-apple-gpu.sh') }}
+          key: macos-ios-deps-v3-${{ hashFiles('dependencies/manifest.tsv', 'dependencies/patches/**', 'dependencies/build-apple-gpu.sh') }}
 
       - name: Build Darwin UML Linux 6.18 ARM64 kernel artifact (case-sensitive APFSX volume)
         run: |
