@@ -9,6 +9,7 @@ on:
       - "Kernarium/Runtime/**"
       - "Kernarium/scripts/package-ios-frameworks.sh"
       - "GuestHost/**"
+      - "darwin/**"
       - "kernel/mainline-6.18/config/**"
       - "tools/rootfs/boot-ramdisk/**"
       - ".github/workflows/build-ios.yml"
@@ -125,32 +126,6 @@ jobs:
           git config --global user.name "DKLabs CI"
           git config --global user.email "ci@dksocial.space"
 
-      - name: Install Homebrew toolchain & Python GPU tools venv
-        run: |
-          brew update
-          brew install \
-            cmake ninja meson pkg-config autoconf automake gettext libtool \
-            gperf groff llvm lld python@3.12 gnu-sed make coreutils zstd bison flex || true
-
-          LLVM_PREFIX="$(brew --prefix llvm)"
-          LLD_PREFIX="$(brew --prefix lld)"
-          PY312="$(brew --prefix python@3.12)/bin/python3.12"
-          echo "$LLVM_PREFIX/bin" >> "$GITHUB_PATH"
-          echo "$LLD_PREFIX/bin" >> "$GITHUB_PATH"
-          echo "$(brew --prefix python@3.12)/bin" >> "$GITHUB_PATH"
-          echo "$(brew --prefix gettext)/bin" >> "$GITHUB_PATH"
-          echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
-          echo "$(brew --prefix flex)/bin" >> "$GITHUB_PATH"
-          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
-          echo "$(brew --prefix gnu-sed)/libexec/gnubin" >> "$GITHUB_PATH"
-          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
-
-          "$PY312" -m venv .build/gpu-tools-venv
-          .build/gpu-tools-venv/bin/pip install --upgrade pip meson mako pyyaml packaging
-          echo "$PWD/.build/gpu-tools-venv/bin" >> "$GITHUB_PATH"
-
-          xcodebuild -downloadComponent MetalToolchain || true
-
       - name: Restore cached macOS iOS dependency prefixes
         id: cache-deps
         uses: actions/cache/restore@v4
@@ -175,6 +150,65 @@ jobs:
           restore-keys: |
             macos-ios-kernel-v3-
             macos-ios-kernel-v2-
+
+      - name: Ensure minimal build tools (skip full Homebrew download when deps & kernel are cached)
+        run: |
+          export HOMEBREW_NO_AUTO_UPDATE=1
+          export HOMEBREW_NO_INSTALL_CLEANUP=1
+          NEED_FULL=0
+          if [ "${{ steps.cache-deps.outputs.cache-hit }}" != "true" ] || [ "${{ steps.cache-kernel.outputs.cache-hit }}" != "true" ]; then
+            NEED_FULL=1
+          fi
+
+          if [ "$NEED_FULL" = "1" ]; then
+            echo "Cache miss detected — installing full Homebrew toolchain for deps/kernel build"
+            brew install \
+              cmake ninja meson pkg-config autoconf automake gettext libtool \
+              gperf groff llvm lld python@3.12 gnu-sed make coreutils zstd bison flex || true
+            echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+            echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
+            echo "$(brew --prefix gettext)/bin" >> "$GITHUB_PATH"
+            echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
+            echo "$(brew --prefix flex)/bin" >> "$GITHUB_PATH"
+            echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+            echo "$(brew --prefix gnu-sed)/libexec/gnubin" >> "$GITHUB_PATH"
+            echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+            PY312="$(brew --prefix python@3.12)/bin/python3.12"
+            echo "$(brew --prefix python@3.12)/bin" >> "$GITHUB_PATH"
+            "$PY312" -m venv .build/gpu-tools-venv
+            .build/gpu-tools-venv/bin/pip install --upgrade pip meson mako pyyaml packaging
+            echo "$PWD/.build/gpu-tools-venv/bin" >> "$GITHUB_PATH"
+            xcodebuild -downloadComponent MetalToolchain || true
+          else
+            echo "Both deps & kernel caches hit — skipping full Homebrew downloads!"
+            MISSING=""
+            command -v cmake >/dev/null 2>&1 || MISSING="$MISSING cmake"
+            command -v ninja >/dev/null 2>&1 || MISSING="$MISSING ninja"
+            PY312=""
+            for cand in /opt/homebrew/bin/python3.13 /opt/homebrew/bin/python3.12 /opt/homebrew/bin/python3.11 /opt/homebrew/bin/python3 "$(command -v python3 || true)"; do
+              [ -x "$cand" ] || continue
+              if "$cand" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
+                PY312="$cand"
+                break
+              fi
+            done
+            if [ -z "$PY312" ]; then
+              MISSING="$MISSING python@3.12"
+            fi
+            if [ -n "$MISSING" ]; then
+              echo "Installing only missing minimal tools:$MISSING"
+              brew install $MISSING
+            fi
+            if [ -z "$PY312" ]; then
+              PY312="$(brew --prefix python@3.12)/bin/python3.12"
+            fi
+          fi
+
+          echo "LOMIRIUM_PYTHON3=$PY312" >> "$GITHUB_ENV"
+          echo "$(dirname -- "$PY312")" >> "$GITHUB_PATH"
+          cmake --version
+          ninja --version
+          "$PY312" --version
 
       - name: Download ARM64 boot base archive and synced descriptor
         uses: actions/download-artifact@v4
@@ -286,8 +320,7 @@ jobs:
 
       - name: Build Kernarium Linux iOS device runtime and package XCFrameworks
         run: |
-          PY312="$(brew --prefix python@3.12)/bin/python3.12"
-          cmake --preset kernarium-ios-device -DPython3_EXECUTABLE="$PY312"
+          cmake --preset kernarium-ios-device -DPython3_EXECUTABLE="$LOMIRIUM_PYTHON3"
           cmake --build --preset kernarium-ios-device --parallel "$(sysctl -n hw.ncpu)"
           ./Kernarium/scripts/package-ios-frameworks.sh --sdk device --runtimes linux
           ls -la .build/kernarium-xcframeworks/

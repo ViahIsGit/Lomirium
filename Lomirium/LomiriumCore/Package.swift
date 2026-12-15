@@ -9,7 +9,7 @@ import PackageDescription
 let package = Package(
     name: "LomiriumCore",
     defaultLocalization: "en",
-    platforms: [.iOS("26.0"), .macOS("27.0")],
+    platforms: [.iOS("26.0"), .macOS("26.0")],
     products: [
         .library(name: "LomiriumCore", targets: ["LomiriumCore"]),
     ],
