@@ -25,3 +25,11 @@ Desligue o sistema, faça um backup do disco e mantenha o mesmo Bundle ID e assi
 No QEMU TCG com Linux Debian 6.12.117 ARM64 foram observados EROFS, EXT4, DHCP 10.0.2.15, login, llvmpipe, persistência de arquivo e desligamento systemd. Os ensaios curtos com 1, 4 e 6 vCPUs montaram a imagem e calcularam SHA-256 antes do desligamento. O teste com 6 registrou atraso de hrtimer. Esses testes não isolam a causa dos stalls no interpretador do Kernarium.
 
 A validação no iPhone precisa confirmar tela inicial, teclado, gestos, VirGL, reconexão de rede, desligamento, recuperação e estabilidade sob pressão de memória. O IPA de CI pode exigir assinatura antes da instalação.
+
+## Segunda falha reproduzida
+
+Na execução seguinte, o servidor aninhado registrou QMirServer - Mir failed to start. A primeira tentativa iniciou às 19h47min03s e falhou às 19h47min07s após iniciar o processo Qt às 19h46min53s. A tentativa seguinte passou de 19h47min27s a 19h47min38s. O servidor do sistema permaneceu ativo. O greeter de contingência recebeu configuração explícita de EGL e TLS porque o LightDM o inicia fora do gerenciador de phablet.
+
+Na compilação ARM64 59ab05 de QtMir, MirServerThread::waitForMirStartup seleciona 10 segundos ou 100 segundos sob instrumentação. O helper lomirium-qtmir-startup escolhe o prazo já existente de 100 segundos para o convidado emulado. Verifica o SHA-256 de toda a biblioteca e a instrução original antes de gerar uma cópia em /run. Não altera a biblioteca do APT. Uma atualização desconhecida conserva o comportamento do fornecedor. O processo ainda precisa confirmar prontidão. O limite do serviço e os detectores do RCU permanecem intactos.
+
+O journal registrou NoReply em ofono-setup apesar de o modem estar desativado. Os serviços de configuração e indicador de telefonia agora verificam se o oFono está ativo. As interfaces de rede virtuais continuam independentes.

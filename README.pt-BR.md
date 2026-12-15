@@ -78,7 +78,7 @@ A marca **Horizon** representa as três camadas arquiteturais do sistema (runtim
 
 O sistema convidado recebe uma camada de identidade aplicada de forma idempotente via [`apply-branding.sh`](tools/rootfs/toucharium/apply-branding.sh):
 
-* **Nome de exibição**: `Lomirium OS` · **Versão**: `0.1.0 Alpha` · **Codename**: `Horizon` · **Hostname**: `lomirium`
+* **Nome de exibição**: `Lomirium OS` · **Versão**: `0.1.1 Alpha` · **Codename**: `Horizon` · **Hostname**: `lomirium`
 * **Tema padrão**: Escuro (`SuruDark` / `prefer-dark`) com cor de destaque roxa (`#8B5CF6`) e wallpaper exclusivo OLED `3200×3200` (`/usr/share/backgrounds/lomirium-horizon-oled.png`)
 * **Splash e Launcher**: tema Plymouth `lomirium`, logo monocromática Horizon no launcher e banners About co-branded
 * **Comportamento seguro**: aplicado automaticamente para novas contas de usuário, totalmente funcional offline, permite que o usuário troque o wallpaper e preferências sem ser sobrescrito em atualizações, e preserva integralmente `ID=ubuntu`, `ID_LIKE=debian` e `VERSION_CODENAME=noble` para total compatibilidade com APT/Ubuntu/UBports.
@@ -124,7 +124,7 @@ O sistema convidado recebe uma camada de identidade aplicada de forma idempotent
 * [COMPATIBILITY.md](COMPATIBILITY.md) — Matriz de compatibilidade de kernel, gráficos, entrada e subsistemas
 * [TEST-REPORT.md](TEST-REPORT.md) — Relatório completo com separação explícita entre Linux host, QEMU e iOS
 * [UPSTREAM.md](UPSTREAM.md) — Inventário de repositórios upstream, commits, arquivos reaproveitados e licenças
-* [CHANGELOG.md](CHANGELOG.md) — Histórico de alterações da versão `0.1.0-alpha`
+* [CHANGELOG.md](CHANGELOG.md) — Histórico de alterações do projeto
 * [CHECKPOINT.md](CHECKPOINT.md) — Registro atualizado de artefatos, hashes SHA-256 e estado da build
 
 ---

@@ -431,7 +431,7 @@ fi
 
 run_in_rootfs '
 chmod 0600 /etc/NetworkManager/system-connections/lomirium.nmconnection || exit 1
-chmod 0755 /usr/libexec/lomirium-configure-* || exit 1
+chmod 0755 /usr/libexec/lomirium-qtmir-startup /usr/libexec/lomirium-configure-* || exit 1
 test -s /etc/fscrypt.conf || exit 1
 test -s /usr/share/glvnd/egl_vendor.d/50_mesa.json || exit 1
 test -s /usr/lib/aarch64-linux-gnu/qt5/plugins/platforms/libqpa-mir1server.so || exit 1

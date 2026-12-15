@@ -1,4 +1,4 @@
-# Building Lomirium (`0.1.0-alpha` — Horizon)
+# Building Lomirium (`0.1.1-alpha` — Horizon)
 
 **Lomirium** (`space.dksocial.lomirium`, maintained by DKLabs) is a free and open-source iOS ARM64 application that runs real Ubuntu Touch (`24.04-2.x`, Mir + Lomiri) locally using the GPL-2.0-or-later Kernarium runtime.
 
@@ -101,11 +101,11 @@ python3 tools/rootfs/toucharium/test-qemu-boot.py \
      CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
    mkdir -p .build/ipa/Payload
    cp -R .build/Lomirium.xcarchive/Products/Applications/Lomirium.app .build/ipa/Payload/
-   (cd .build/ipa && zip -qry ../Lomirium-0.1.0-alpha-unsigned.ipa Payload)
+   (cd .build/ipa && zip -qry ../Lomirium-0.1.1-alpha-unsigned.ipa Payload)
    ```
    Unsigned IPAs are **not directly installable** until signed with AltStore, SideStore, Sideloadly, or your own Apple Developer certificate.
 
 ### GitHub Actions CI
-- [`.github/workflows/build-rootfs.yml`](.github/workflows/build-rootfs.yml) — Builds and checksums `Lomirium-RootFS-arm64.{tar.zst,erofs}` on `ubuntu-24.04`.
-- [`.github/workflows/build-ios.yml`](.github/workflows/build-ios.yml) — Runs `LomiriumCore` tests, validates project/ABI, builds Simulator + ARM64 archive, and produces signed IPA (when `APPLE_*` secrets exist) or unsigned IPA otherwise.
+- [`.github/workflows/build-rootfs.yml`](.github/workflows/build-rootfs.yml) — Builds and checksums `Lomirium-RootFS-arm64.{tar.zst,erofs}` on `ubuntu-24.04-arm`. Push builds upload an EROFS candidate. Manual publication from main requires an existing release.
+- [`.github/workflows/build-ios.yml`](.github/workflows/build-ios.yml) — Validates project metadata and ABI references, builds the ARM64 boot base and device runtime, and produces signed IPA (when `APPLE_*` secrets exist) or unsigned IPA otherwise.
 - [`.github/workflows/release.yml`](.github/workflows/release.yml) — Packages `Lomirium-Source.zip`, `SHA256SUMS`, manifest, and release assets.

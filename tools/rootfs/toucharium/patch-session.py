@@ -52,6 +52,7 @@ marker = "export MIR_SERVER_ENABLE_MIRCLIENT=1"
 if marker not in source:
     raise SystemExit("Review changed LightDM greeter wrapper")
 greeter.write_text(source.replace(marker, marker + """
+export LD_LIBRARY_PATH=/run/lomirium-qtmir
 if [ -r /run/toucharium-graphics.env ]; then
     set -a
     . /run/toucharium-graphics.env

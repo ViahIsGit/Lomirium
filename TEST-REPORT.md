@@ -1,3 +1,5 @@
+> For the 0.1.1 Alpha investigation, see [Horizon Hotfix](HORIZON-HOTFIX.md). The results below concern the earlier image.
+
 # Lomirium 0.1.0 Alpha (Horizon) — Test & Verification Report
 
 **Build Classification**: **Experimental Alpha** (ARM64 iOS IPA compiled & published; ARM64 userspace/kernel/Mir verified via serial in QEMU; **graphical output on Lomiri NOT yet validated in QEMU or on physical iOS hardware**).
