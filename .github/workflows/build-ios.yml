@@ -171,8 +171,9 @@ jobs:
           path: |
             .build/kernel
             .build/kernel-cache
-          key: macos-ios-kernel-v2-${{ hashFiles('kernel/mainline-6.18/config/**', 'kernel/mainline-6.18/patches/**') }}
+          key: macos-ios-kernel-v3-${{ hashFiles('kernel/mainline-6.18/config/**', 'kernel/mainline-6.18/patches/**') }}
           restore-keys: |
+            macos-ios-kernel-v3-
             macos-ios-kernel-v2-
 
       - name: Download ARM64 boot base archive and synced descriptor
@@ -219,8 +220,8 @@ jobs:
 
       - name: Build Darwin UML Linux 6.18 ARM64 kernel artifact (case-sensitive APFS volume)
         run: |
-          KERNEL_DIR="$PWD/.build/kernel/mainline-6.18-arm64-4k-order3-fix-a1"
-          if [ ! -f "$KERNEL_DIR/manifest.json" ]; then
+          KERNEL_DIR="$PWD/.build/kernel/artifacts/mainline-6.18-arm64-4k-order3-fix-a1"
+          if [ ! -f "$KERNEL_DIR/kernel-artifact.json" ]; then
             JOBS="$(sysctl -n hw.ncpu)"
             DMG="$RUNNER_TEMP/lomirium-kernel.sparseimage"
             VOL="$RUNNER_TEMP/lomirium-kernel-vol"
@@ -243,13 +244,13 @@ jobs:
               --product linux \
               --jobs "$JOBS"
 
-            mkdir -p "$PWD/.build/kernel"
+            mkdir -p "$PWD/.build/kernel/artifacts"
             python3 kernel/mainline-6.18/build/publish-artifact.py \
               --source "$VOL/linux" \
               --build "$VOL/kbuild" \
               --slice arm64 \
               --product linux \
-              --output-root "$PWD/.build/kernel" \
+              --output-root "$PWD/.build/kernel/artifacts" \
               --release-id order3-fix-a1 \
               --objcopy "$LLVM_BIN/llvm-objcopy"
 
@@ -260,7 +261,7 @@ jobs:
           python3 - <<'PY'
           import json, pathlib, re
           manifest = json.loads(
-              pathlib.Path(".build/kernel/mainline-6.18-arm64-4k-order3-fix-a1/manifest.json").read_text()
+              pathlib.Path(".build/kernel/artifacts/mainline-6.18-arm64-4k-order3-fix-a1/kernel-artifact.json").read_text()
           )
           desc = pathlib.Path("kernel/mainline-6.18/artifacts/accepted-4k.env")
           txt = desc.read_text()
@@ -275,13 +276,13 @@ jobs:
           PY
 
       - name: Save Darwin UML Linux 6.18 kernel cache
-        if: steps.cache-kernel.outputs.cache-hit != 'true'
+        if: always() && steps.cache-kernel.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
             .build/kernel
             .build/kernel-cache
-          key: macos-ios-kernel-v2-${{ hashFiles('kernel/mainline-6.18/config/**', 'kernel/mainline-6.18/patches/**') }}
+          key: macos-ios-kernel-v3-${{ hashFiles('kernel/mainline-6.18/config/**', 'kernel/mainline-6.18/patches/**') }}
 
       - name: Build Kernarium Linux iOS device runtime and package XCFrameworks
         run: |
