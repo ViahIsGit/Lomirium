@@ -335,7 +335,7 @@ final class LomiriumRuntimeController {
                 } else if status == Int32(KERNARIUM_RUNTIME_INPUT_STATUS_POINTER_CAPTURE) {
                     self.hardwareInput.capturing = on
                 } else if status == Int32(KERNARIUM_RUNTIME_INPUT_STATUS_CAPS_LOCK) {
-                    self.hardwareInput.setGuestCapsLock(on)
+                    self.hardwareInput.androidCapsLock(lit: on)
                 }
             }
         }
