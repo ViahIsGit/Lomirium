@@ -35,7 +35,7 @@ jobs:
       - name: Upload clean source archive
         uses: actions/upload-artifact@v4
         with:
-          name: toucharium-source-zip
+          name: lomirium-source-zip
           path: |
             dist/Lomirium-Source.zip
             dist/SHA256SUMS.source

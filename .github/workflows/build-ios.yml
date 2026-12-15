@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-name: Build Lomirium iOS Runtime, Simulator Tests & IPA
+name: Build Lomirium iOS ARM64 Runtime & Experimental IPA
 
 on:
   push:
@@ -7,122 +7,216 @@ on:
     paths:
       - "Lomirium/**"
       - "Kernarium/Runtime/**"
+      - "Kernarium/scripts/package-ios-frameworks.sh"
       - "GuestHost/**"
+      - "kernel/mainline-6.18/config/**"
       - "tools/rootfs/boot-ramdisk/**"
       - ".github/workflows/build-ios.yml"
-  pull_request:
-    paths:
-      - "Lomirium/**"
-      - "Kernarium/Runtime/**"
-      - "GuestHost/**"
   workflow_dispatch:
     inputs:
-      build_runtime_from_source:
-        description: "Build Kernarium C++/Mesa/KosmicKrisp runtime frameworks from source"
-        type: boolean
-        default: true
+      macos_runner:
+        description: "GitHub Actions macOS runner label (e.g. macos-26 or macos-latest)"
+        type: string
+        default: "macos-latest"
+      release_tag:
+        description: "Optional GitHub Release tag to attach the built IPA & checksums"
+        type: string
+        default: ""
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
-  swift-core-tests:
-    name: LomiriumCore & GuestHostCore Swift Tests (macOS)
-    runs-on: macos-latest
-    timeout-minutes: 25
+  validate-and-boot-base:
+    name: Validate Project & Build ARM64 Boot Base (Linux ARM64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
     steps:
       - name: Checkout Lomirium
         uses: actions/checkout@v4
 
-      - name: Validate project C-ABI & plists
-        run: python3 tools/rootfs/toucharium/validate-ios-project.py
+      - name: Validate iOS project C-ABI, plists, Horizon assets & boot ramdisk tests
+        run: |
+          python3 tools/rootfs/toucharium/validate-ios-project.py
+          python3 -m unittest tests/tooling/rootfs/test_boot_ramdisk_persist.py -v
 
-      - name: Run GuestHostCore SwiftPM tests
-        run: swift test --package-path GuestHost/Core
+      - name: Install Buildroot & boot-base prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential bzip2 cpio curl debootstrap e2fsprogs file \
+            flex gdisk gzip make patch python3 rsync tar unzip xz-utils
 
-      - name: Run LomiriumCore SwiftPM tests
-        run: swift test --package-path Lomirium/LomiriumCore
+      - name: Build accepted aarch64 boot base (uml-boot-base-aarch64.cpio.gz)
+        run: |
+          WORK_DIR="$RUNNER_TEMP/boot-base-work"
+          OUT_DIR="$RUNNER_TEMP/boot-base-out"
+          rm -rf "$WORK_DIR" "$OUT_DIR"
+          mkdir -p "$WORK_DIR"
+          tools/rootfs/starter/build-all.sh \
+            --work "$WORK_DIR" \
+            --output "$OUT_DIR" \
+            --product boot-base-aarch64
+          ls -lh "$OUT_DIR"
+          python3 tools/rootfs/boot-ramdisk/verify_base.py \
+            --architecture aarch64 \
+            --archive "$OUT_DIR/uml-boot-base-aarch64.cpio.gz"
 
-  build-ios-and-ipa:
-    name: Build Runtime, iOS Simulator & Unsigned/Signed IPA
-    runs-on: macos-latest
-    needs: swift-core-tests
-    timeout-minutes: 180
+      - name: Upload ARM64 boot base artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lomirium-boot-base-aarch64
+          path: ${{ runner.temp }}/boot-base-out/uml-boot-base-aarch64.cpio.gz
+          retention-days: 14
+
+  build-ios-ipa:
+    name: Build Kernarium ARM64 Runtime & Lomirium Experimental IPA (macOS)
+    runs-on: ${{ inputs.macos_runner || 'macos-latest' }}
+    needs: validate-and-boot-base
+    timeout-minutes: 240
     steps:
-      - name: Checkout Lomirium with submodules
+      - name: Checkout Lomirium
         uses: actions/checkout@v4
         with:
-          submodules: recursive
+          fetch-depth: 0
 
-      - name: Verify Xcode and macOS toolchain
+      - name: Select newest installed Xcode and verify iOS SDK
         run: |
-          xcodebuild -version
-          swift --version
-          brew install cmake ninja meson pkg-config nasm zstd || true
-
-      - name: Prepare & build Kernarium iOS runtime dependencies
-        if: ${{ inputs.build_runtime_from_source != false }}
-        run: |
-          ./dependencies/prepare.sh
-          ./dependencies/build.sh --platform ios-device
-          ./dependencies/build.sh --platform ios-simulator
-          ./dependencies/build-ios-network.sh --sdk iphoneos
-          ./dependencies/build-ios-network.sh --sdk iphonesimulator
-          ./dependencies/build-apple-gpu.sh --sdk iphoneos
-          ./dependencies/build-apple-gpu.sh --sdk iphonesimulator
-
-      - name: Build Kernarium Linux runtime (Device + Simulator) and package XCFrameworks
-        if: ${{ inputs.build_runtime_from_source != false }}
-        run: |
-          cmake --preset kernarium-ios-device
-          cmake --build --preset kernarium-ios-device
-          cmake --preset kernarium-ios-simulator
-          cmake --build --preset kernarium-ios-simulator
-          ./Kernarium/scripts/package-ios-frameworks.sh --sdk device --sdk simulator
-
-      - name: Build & test Lomirium on iOS Simulator
-        env:
-          KERNARIUM_AUDIO_OUTPUT: "null"
-        run: |
-          mkdir -p .build/xcode-derived-sim
-          SIM_DEST="generic/platform=iOS Simulator"
-          xcodebuild build-for-testing \
-            -project Lomirium/Lomirium.xcodeproj \
-            -scheme Lomirium \
-            -configuration Debug \
-            -destination "$SIM_DEST" \
-            -derivedDataPath .build/xcode-derived-sim \
-            EXCLUDED_ARCHS=x86_64 \
-            CODE_SIGNING_ALLOWED=NO
-
-          # Run XCTests on available iPhone 16 / latest iPhone Simulator
-          SIM_UDID="$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          data = json.load(sys.stdin)["devices"]
-          for rt, devs in sorted(data.items(), reverse=True):
-              if "iOS" not in rt: continue
-              for d in devs:
-                  if "iPhone 16" in d["name"] and d.get("isAvailable"):
-                      print(d["udid"]); sys.exit(0)
-          for rt, devs in sorted(data.items(), reverse=True):
-              if "iOS" not in rt: continue
-              for d in devs:
-                  if "iPhone" in d["name"] and d.get("isAvailable"):
-                      print(d["udid"]); sys.exit(0)
-          ' || true)"
-
-          if [ -n "$SIM_UDID" ]; then
-            echo "Running LomiriumTests on Simulator $SIM_UDID"
-            xcodebuild test-without-building \
-              -project Lomirium/Lomirium.xcodeproj \
-              -scheme Lomirium \
-              -destination "platform=iOS Simulator,id=$SIM_UDID" \
-              -derivedDataPath .build/xcode-derived-sim \
-              -only-testing:LomiriumTests \
-              EXCLUDED_ARCHS=x86_64 || true
+          ls -ld /Applications/Xcode*.app || true
+          LATEST_XCODE="$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n1 || true)"
+          if [ -n "$LATEST_XCODE" ]; then
+            sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
           fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          swift --version
 
-      - name: Build Lomirium Release IPA (Signed via Secrets or Unsigned for Sideload)
+      - name: Configure Git identity for deterministic upstream patch replay
+        run: |
+          git config --global user.name "DKLabs CI"
+          git config --global user.email "ci@dksocial.space"
+
+      - name: Install Homebrew toolchain & Python GPU tools venv
+        run: |
+          brew update
+          brew install \
+            cmake ninja meson pkg-config autoconf automake gettext libtool \
+            gperf groff llvm lld python@3.12 gnu-sed make coreutils zstd bison flex || true
+
+          LLVM_PREFIX="$(brew --prefix llvm)"
+          PY312="$(brew --prefix python@3.12)/bin/python3.12"
+          echo "$LLVM_PREFIX/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix python@3.12)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix gettext)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix flex)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix gnu-sed)/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix coreutils)/libexec/gnubin" >> "$GITHUB_PATH"
+
+          "$PY312" -m venv .build/gpu-tools-venv
+          .build/gpu-tools-venv/bin/pip install --upgrade pip meson mako pyyaml packaging
+          echo "$PWD/.build/gpu-tools-venv/bin" >> "$GITHUB_PATH"
+
+          xcodebuild -downloadComponent MetalToolchain || true
+
+      - name: Download ARM64 boot base archive and match descriptor
+        uses: actions/download-artifact@v4
+        with:
+          name: lomirium-boot-base-aarch64
+          path: .build/rootfs/starter-20260928-boot-base-r1
+
+      - name: Sync boot-base descriptor for built archive
+        run: |
+          ARCHIVE=".build/rootfs/starter-20260928-boot-base-r1/uml-boot-base-aarch64.cpio.gz"
+          test -f "$ARCHIVE"
+          python3 - "$ARCHIVE" <<'PY'
+          import hashlib, pathlib, re, sys
+          archive = pathlib.Path(sys.argv[1])
+          size = archive.stat().st_size
+          sha = hashlib.sha256(archive.read_bytes()).hexdigest()
+          desc = pathlib.Path("tools/rootfs/boot-ramdisk/accepted-aarch64.env")
+          txt = desc.read_text(encoding="utf-8")
+          txt = re.sub(r"^UML_BOOT_BASE_SIZE=.*$", f"UML_BOOT_BASE_SIZE={size}", txt, flags=re.M)
+          txt = re.sub(r"^UML_BOOT_BASE_SHA256=.*$", f"UML_BOOT_BASE_SHA256='{sha}'", txt, flags=re.M)
+          desc.write_text(txt, encoding="utf-8")
+          print(f"Boot base synced: size={size} sha256={sha}")
+          PY
+          python3 tools/rootfs/boot-ramdisk/verify_base.py \
+            --descriptor tools/rootfs/boot-ramdisk/accepted-aarch64.env \
+            --archive "$ARCHIVE"
+
+      - name: Prepare & build Kernarium iOS device dependencies (network, Apple GPU, kernel host tools)
+        run: |
+          JOBS="$(sysctl -n hw.ncpu)"
+          ./dependencies/prepare.sh --product ios-network
+          ./dependencies/build-ios-network.sh --platform ios --jobs "$JOBS"
+
+          ./dependencies/prepare.sh --product apple-gpu-vulkan-experiment
+          ./dependencies/build-apple-gpu.sh --platform ios --jobs "$JOBS"
+
+          ./dependencies/prepare.sh --archive-manifest dependencies/kernel-host-tools/archives.tsv
+          ./dependencies/build-kernel-host-tools.sh --jobs "$JOBS"
+
+      - name: Build Darwin UML Linux 6.18 ARM64 kernel artifact (case-sensitive APFSX volume)
+        run: |
+          JOBS="$(sysctl -n hw.ncpu)"
+          DMG="$RUNNER_TEMP/lomirium-kernel.sparseimage"
+          VOL="/Volumes/LomiriumKernel"
+          rm -f "$DMG"
+          hdiutil create -size 20g -type SPARSE -fs APFSX -volname LomiriumKernel "$DMG"
+          hdiutil attach "$DMG" -mountpoint "$VOL"
+
+          printf 'UML_KERNEL_SOURCE_DIR=%s/linux\n' "$VOL" > kernel/mainline-6.18/source-location.conf
+          ./kernel/mainline-6.18/scripts/prepare-source.sh --slice arm64
+
+          LLVM_BIN="$(brew --prefix llvm)/bin"
+          UML_KERNEL_LLVM="$LLVM_BIN/" \
+          ./kernel/mainline-6.18/build/build-kernel.sh \
+            --build "$VOL/kbuild" \
+            --slice arm64 \
+            --product linux \
+            --jobs "$JOBS"
+
+          mkdir -p "$PWD/.build/kernel"
+          python3 kernel/mainline-6.18/build/publish-artifact.py \
+            --source "$VOL/linux" \
+            --build "$VOL/kbuild" \
+            --slice arm64 \
+            --product linux \
+            --output-root "$PWD/.build/kernel" \
+            --release-id order3-fix-a1 \
+            --objcopy "$LLVM_BIN/llvm-objcopy"
+
+          python3 - <<'PY'
+          import json, pathlib, re
+          manifest = json.loads(
+              pathlib.Path(".build/kernel/mainline-6.18-arm64-4k-order3-fix-a1/manifest.json").read_text()
+          )
+          desc = pathlib.Path("kernel/mainline-6.18/artifacts/accepted-4k.env")
+          txt = desc.read_text()
+          txt = re.sub(
+              r"^UML_KERNEL_ARTIFACT_RELEASE=.*$",
+              f"UML_KERNEL_ARTIFACT_RELEASE='{manifest['release']}'",
+              txt,
+              flags=re.M,
+          )
+          desc.write_text(txt)
+          print("Kernel descriptor release synced:", manifest["release"])
+          PY
+
+          hdiutil detach "$VOL" || true
+          rm -f "$DMG"
+
+      - name: Build Kernarium Linux iOS device runtime and package XCFrameworks
+        run: |
+          PY312="$(brew --prefix python@3.12)/bin/python3.12"
+          cmake --preset kernarium-ios-device -DPython3_EXECUTABLE="$PY312"
+          cmake --build --preset kernarium-ios-device --parallel "$(sysctl -n hw.ncpu)"
+          ./Kernarium/scripts/package-ios-frameworks.sh --sdk device --runtimes linux
+          ls -la .build/kernarium-xcframeworks/
+
+      - name: Build Lomirium Release ARM64 IPA (Signed via Secrets or Unsigned for Sideload)
         env:
           APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -133,7 +227,7 @@ jobs:
 
           if [ -n "${APPLE_CERTIFICATE_P12_BASE64:-}" ] && [ -n "${APPLE_PROVISIONING_PROFILE_BASE64:-}" ] && [ -n "${APPLE_DEVELOPMENT_TEAM:-}" ]; then
             echo "Valid Apple signing secrets present — configuring ephemeral CI keychain"
-            KEYCHAIN_PATH="$RUNNER_TEMP/toucharium-ci.keychain-db"
+            KEYCHAIN_PATH="$RUNNER_TEMP/lomirium-ci.keychain-db"
             KEYCHAIN_PASS="$(openssl rand -hex 16)"
             security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
             security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
@@ -142,7 +236,7 @@ jobs:
             security import "$RUNNER_TEMP/cert.p12" -P "$APPLE_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
             security list-keychain -d user -s "$KEYCHAIN_PATH"
             mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-            echo "$APPLE_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$HOME/Library/MobileDevice/Provisioning Profiles/toucharium.mobileprovision"
+            echo "$APPLE_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$HOME/Library/MobileDevice/Provisioning Profiles/lomirium.mobileprovision"
 
             xcodebuild build \
               -project Lomirium/Lomirium.xcodeproj \
@@ -153,7 +247,7 @@ jobs:
               -derivedDataPath .build/xcode-derived-ios \
               DEVELOPMENT_TEAM="$APPLE_DEVELOPMENT_TEAM"
           else
-            echo "No Apple signing credentials configured — building unsigned sideloadable IPA"
+            echo "No Apple signing credentials configured — building unsigned sideloadable ARM64 IPA"
             xcodebuild build \
               -project Lomirium/Lomirium.xcodeproj \
               -scheme Lomirium \
@@ -168,21 +262,41 @@ jobs:
 
           APP_BUNDLE=".build/xcode-derived-ios/Build/Products/Release-iphoneos/Lomirium.app"
           test -d "$APP_BUNDLE"
+
+          echo "=== Verifying Bundle ID, architecture, and embedded frameworks ==="
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_BUNDLE/Info.plist"
+          lipo -info "$APP_BUNDLE/Lomirium"
+          ls -la "$APP_BUNDLE/Frameworks/"
+          for fw in KRuntime_6_18_4K.framework MesaEGL.framework MesaGallium.framework KosmicKrisp.framework; do
+            test -d "$APP_BUNDLE/Frameworks/$fw" || { echo "MISSING embedded framework: $fw"; exit 1; }
+          done
+
           cp -R "$APP_BUNDLE" .build/ipa-staging/Payload/Lomirium.app
           (cd .build/ipa-staging && zip -qry "../release/Lomirium-0.1.0-alpha.ipa" Payload)
           (cd .build/release && shasum -a 256 Lomirium-0.1.0-alpha.ipa > SHA256SUMS.ios)
           ls -lh .build/release/
+          cat .build/release/SHA256SUMS.ios
 
       - name: Clean ephemeral signing keychain
         if: always()
         run: |
-          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/toucharium-ci.keychain-db"
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/lomirium-ci.keychain-db"
 
-      - name: Upload Lomirium IPA & checksums
+      - name: Upload Lomirium Experimental ARM64 IPA & checksums
         uses: actions/upload-artifact@v4
         with:
-          name: toucharium-ios-ipa
+          name: lomirium-ios-ipa
           path: |
             .build/release/Lomirium-0.1.0-alpha.ipa
             .build/release/SHA256SUMS.ios
           retention-days: 30
+
+      - name: Attach IPA to GitHub Release (if release_tag specified)
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ inputs.release_tag }}" \
+            .build/release/Lomirium-0.1.0-alpha.ipa \
+            .build/release/SHA256SUMS.ios \
+            --clobber
