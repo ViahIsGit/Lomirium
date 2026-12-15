@@ -318,12 +318,27 @@ jobs:
             .build/kernel-cache
           key: macos-ios-kernel-v3-${{ hashFiles('kernel/mainline-6.18/config/**', 'kernel/mainline-6.18/patches/**') }}
 
+      - name: Restore cached packaged Kernarium XCFrameworks
+        id: cache-xcframeworks
+        uses: actions/cache/restore@v4
+        with:
+          path: .build/kernarium-xcframeworks
+          key: macos-ios-xcfw-v1-${{ hashFiles('darwin/**', 'Kernarium/Runtime/**', 'Kernarium/scripts/package-ios-frameworks.sh', 'tools/rootfs/boot-ramdisk/init', 'kernel/mainline-6.18/config/**') }}
+
       - name: Build Kernarium Linux iOS device runtime and package XCFrameworks
+        if: steps.cache-xcframeworks.outputs.cache-hit != 'true'
         run: |
           cmake --preset kernarium-ios-device -DPython3_EXECUTABLE="$LOMIRIUM_PYTHON3"
-          cmake --build --preset kernarium-ios-device --parallel "$(sysctl -n hw.ncpu)"
+          cmake --build --preset kernarium-ios-device --target KernariumRuntime --parallel "$(sysctl -n hw.ncpu)"
           ./Kernarium/scripts/package-ios-frameworks.sh --sdk device --runtimes linux
           ls -la .build/kernarium-xcframeworks/
+
+      - name: Save packaged Kernarium XCFrameworks cache
+        if: steps.cache-xcframeworks.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .build/kernarium-xcframeworks
+          key: macos-ios-xcfw-v1-${{ hashFiles('darwin/**', 'Kernarium/Runtime/**', 'Kernarium/scripts/package-ios-frameworks.sh', 'tools/rootfs/boot-ramdisk/init', 'kernel/mainline-6.18/config/**') }}
 
       - name: Build Lomirium Release ARM64 IPA (Signed via Secrets or Unsigned for Sideload)
         env:
