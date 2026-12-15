@@ -1,6 +1,0 @@
-// Copy this file to Developer.local.xcconfig (ignored by git) to set a local
-// Apple Developer Team ID when building Toucharium locally in Xcode.
-// Never commit Developer.local.xcconfig or real signing credentials.
-//
-// DEVELOPMENT_TEAM = YOURTEAMID
-// CODE_SIGN_STYLE = Automatic

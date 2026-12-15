@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Unit]
+Description=Ensure default locale exists for AccountsService
+After=local-fs.target
+Before=accounts-daemon.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/lomirium-configure-locale
+RemainAfterExit=yes

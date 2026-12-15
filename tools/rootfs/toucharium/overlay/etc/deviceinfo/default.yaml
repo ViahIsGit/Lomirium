@@ -1,13 +1,23 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Default deviceinfo fallback when DMI product name is generic under UML or QEMU.
-default:
-  PrettyName: Toucharium (Ubuntu Touch ARM64)
-  DeviceType: phone
-  GridUnit: 18
-  PrimaryOrientation: Portrait
-  SupportedOrientations:
-    - Portrait
-    - Landscape
-    - InvertedLandscape
-  MirAndroidPlatformServerEglSync: false
-  WebkitDpr: 2.0
+defaults:
+  default:
+    Name: lomirium
+    PrettyName: "Lomirium OS 0.1.0 Alpha (Horizon)"
+    DeviceType: phone
+    GridUnit: 16
+    WebkitDpr: 2.0
+    PrimaryOrientation: Portrait
+    PortraitOrientation: Portrait
+    InvertedPortraitOrientation: InvertedPortrait
+    LandscapeOrientation: Landscape
+    InvertedLandscapeOrientation: InvertedLandscape
+    SupportedOrientations:
+      - Portrait
+      - InvertedPortrait
+      - Landscape
+      - InvertedLandscape
+    MirAndroidPlatformServerEglSync: false
+  phone:
+    GridUnit: 16
+    WebkitDpr: 2.0
+    PrimaryOrientation: Portrait

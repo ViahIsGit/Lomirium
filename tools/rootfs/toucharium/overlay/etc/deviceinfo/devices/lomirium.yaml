@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+lomirium:
+  Names:
+    - lomirium
+    - toucharium
+    - kernarium
+    - uml
+    - qemu-aarch64
+  PrettyName: "Lomirium OS 0.1.0 Alpha (Horizon)"
+  DeviceType: phone
+  GridUnit: 16
+  PrimaryOrientation: Portrait
+  SupportedOrientations:
+    - Portrait
+    - InvertedPortrait
+    - Landscape
+    - InvertedLandscape
+  MirAndroidPlatformServerEglSync: false
+  DoubleTapToWake: ""
+  WebkitDpr: 2.0

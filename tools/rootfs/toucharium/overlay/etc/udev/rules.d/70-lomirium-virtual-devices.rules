@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Reused from kobewang126/Kernarium tools/rootfs/ubuntu-touch/setup.py (GPL-2.0-or-later)
+SUBSYSTEM=="drm", KERNEL=="card[0-9]*", GROUP="video", MODE="0660", TAG+="uaccess", TAG+="seat"
+SUBSYSTEM=="drm", KERNEL=="renderD[0-9]*", GROUP="render", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="input", KERNEL=="event[0-9]*", GROUP="input", MODE="0660", TAG+="uaccess"

@@ -441,6 +441,7 @@ for unit in \
     sensorfw.service \
     systemd-networkd-wait-online.service \
     NetworkManager-wait-online.service \
+    keep-display-on-during-boot.service \
     getty@tty1.service; do
     systemctl mask "$unit" 2>/dev/null || true
 done
@@ -466,7 +467,7 @@ out_dir = pathlib.Path(sys.argv[2])
 out_dir.mkdir(parents=True, exist_ok=True)
 
 BASE = "https://open-store.io/api/v4/apps"
-UA = {"User-Agent": "Toucharium-RootFS-Builder/0.1.0-alpha"}
+UA = {"User-Agent": "Lomirium-RootFS-Builder/0.1.0-alpha"}
 for app_id in [c.strip() for c in clicks_list if c.strip() and not c.startswith("#")]:
     try:
         req = urllib.request.Request(f"{BASE}/{app_id}", headers=UA)
@@ -523,7 +524,7 @@ PYEOF
     rm -rf /tmp/toucharium-clicks
     '
 else
-    echo "=== [7/8] Skipping Click apps (INSTALL_CLICKS=0) ==="
+    echo "=== [7/8] Skipping Click apps (INSTALL_CLICKS=0; cached .click packages preserved) ==="
 fi
 
 echo "=== [8/8] Cleaning caches, resetting machine-id, and packaging artifacts ==="
@@ -538,24 +539,25 @@ rm -f "$ROOTFS/usr/sbin/policy-rc.d"
 rm -f "$ROOTFS/usr/local/lib/libfakechown.so"
 rm -f "$ROOTFS/etc/apt/apt.conf.d/99toucharium-build"
 rm -rf "$ROOTFS/var/cache/apt/archives/"*.deb "$ROOTFS/var/lib/apt/lists/"* "$ROOTFS/tmp/"* "$ROOTFS/var/tmp/"*
+rm -f "$ROOTFS/etc/machine-id"
 : > "$ROOTFS/etc/machine-id"
 chmod 0444 "$ROOTFS/etc/machine-id"
 mkdir -p "$ROOTFS/var/lib/dbus"
 ln -sf /etc/machine-id "$ROOTFS/var/lib/dbus/machine-id"
 
-# Append Toucharium image build provenance while preserving branding identity fields
-touch "$ROOTFS/etc/toucharium-release"
-sed -i '/^UBUNTU_BASE=/d;/^UBUNTU_TOUCH_CHANNEL=/d;/^ARCH=/d;/^BUILT_AT=/d' "$ROOTFS/etc/toucharium-release"
-cat >> "$ROOTFS/etc/toucharium-release" <<EOF
+# Append Lomirium image build provenance while preserving branding identity fields
+touch "$ROOTFS/etc/lomirium-release"
+sed -i '/^UBUNTU_BASE=/d;/^UBUNTU_TOUCH_CHANNEL=/d;/^ARCH=/d;/^BUILT_AT=/d' "$ROOTFS/etc/lomirium-release"
+cat >> "$ROOTFS/etc/lomirium-release" <<EOF
 UBUNTU_BASE=${UBUNTU_BASE_VERSION}
 UBUNTU_TOUCH_CHANNEL=${UBPORTS_ARCHIVE}
 ARCH=arm64
 BUILT_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 EOF
 
-TAR_RAW="$WORK_DIR/Toucharium-RootFS-arm64.tar"
-TAR_ZST="$OUTPUT_DIR/Toucharium-RootFS-arm64.tar.zst"
-EROFS_IMG="$OUTPUT_DIR/Toucharium-RootFS-arm64.erofs"
+TAR_RAW="$WORK_DIR/Lomirium-RootFS-arm64.tar"
+TAR_ZST="$OUTPUT_DIR/Lomirium-RootFS-arm64.tar.zst"
+EROFS_IMG="$OUTPUT_DIR/Lomirium-RootFS-arm64.erofs"
 
 rm -f "$TAR_RAW" "$TAR_ZST" "$EROFS_IMG"
 
@@ -575,7 +577,7 @@ if [ "$SKIP_EROFS" != "1" ]; then
 fi
 
 rm -f "$TAR_RAW"
-(cd "$OUTPUT_DIR" && sha256sum Toucharium-RootFS-arm64.tar.zst $([ -f Toucharium-RootFS-arm64.erofs ] && echo Toucharium-RootFS-arm64.erofs) > SHA256SUMS.rootfs)
+(cd "$OUTPUT_DIR" && sha256sum Lomirium-RootFS-arm64.tar.zst $([ -f Lomirium-RootFS-arm64.erofs ] && echo Lomirium-RootFS-arm64.erofs) > SHA256SUMS.rootfs)
 ls -lh "$OUTPUT_DIR"
 cat "$OUTPUT_DIR/SHA256SUMS.rootfs"
-echo "=== Toucharium Ubuntu Touch 24.04-2.x ARM64 rootfs build complete ==="
+echo "=== Lomirium OS Ubuntu Touch 24.04-2.x ARM64 rootfs build complete ==="

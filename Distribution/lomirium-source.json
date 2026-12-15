@@ -1,0 +1,52 @@
+{
+  "name": "Lomirium by DKLabs",
+  "subtitle": "Ubuntu Touch on iOS. Free and open source.",
+  "description": "Official open-source distribution feed for Lomirium (Horizon — 0.1.0 Alpha) by DKLabs, running real ARM64 Ubuntu Touch (Mir + Lomiri) locally and offline on iOS via the Kernarium User-Mode Linux runtime.",
+  "identifier": "space.dksocial.lomirium.source",
+  "sourceURL": "https://raw.githubusercontent.com/DKLabs/Lomirium/main/sideload/lomirium-source.json",
+  "website": "https://github.com/DKLabs/Lomirium",
+  "tintColor": "#8B5CF6",
+  "iconURL": "https://raw.githubusercontent.com/DKLabs/Lomirium/main/sideload/lomirium.png",
+  "apps": [
+    {
+      "name": "Lomirium",
+      "bundleIdentifier": "space.dksocial.lomirium",
+      "developerName": "DKLabs",
+      "subtitle": "Ubuntu Touch on iOS. Free and open source.",
+      "localizedDescription": "Run real ARM64 Ubuntu Touch (Lomirium OS 0.1.0 Alpha — Horizon) with systemd, D-Bus, Mir, and Lomiri locally on iOS without jailbreak. Uses the GPL-2.0-or-later Kernarium runtime, optional JIT (including StikDebug when authorized), and versioned offline EROFS rootfs downloads.",
+      "iconURL": "https://raw.githubusercontent.com/DKLabs/Lomirium/main/sideload/lomirium.png",
+      "tintColor": "#8B5CF6",
+      "category": "utilities",
+      "versions": [
+        {
+          "version": "0.1.0-alpha",
+          "buildVersion": "1",
+          "date": "2026-12-15",
+          "localizedDescription": "0.1.0 Alpha (Horizon): Initial open-source release with native SwiftUI OLED interface, automated EROFS rootfs setup wizard, SHA-256 verification, persistent ext4 overlay, and Lomirium OS persistent branding. Note: signed/unsigned IPA artifact is produced by the macOS Xcode GitHub Actions workflow (.github/workflows/build-ios.yml) once published to GitHub Releases.",
+          "downloadURL": "https://github.com/DKLabs/Lomirium/releases/download/v0.1.0-alpha/Lomirium-0.1.0-alpha.ipa",
+          "size": 0,
+          "minOSVersion": "26.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [
+          "com.apple.developer.kernel.increased-memory-limit"
+        ],
+        "privacy": {
+          "NSMicrophoneUsageDescription": "Optional audio input passed to the local Linux guest when enabled by the user.",
+          "NSLocalNetworkUsageDescription": "Optional local virtual network diagnostics and guest bridge communication."
+        }
+      }
+    }
+  ],
+  "news": [
+    {
+      "title": "Lomirium 0.1.0 Alpha (Horizon)",
+      "identifier": "lomirium-0.1.0-alpha-horizon",
+      "caption": "Free and open-source Ubuntu Touch runtime for iOS ARM64 built on Kernarium.",
+      "date": "2026-12-15",
+      "tintColor": "#8B5CF6",
+      "appID": "space.dksocial.lomirium"
+    }
+  ]
+}

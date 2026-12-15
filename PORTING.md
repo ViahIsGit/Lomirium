@@ -1,70 +1,52 @@
-# Ubuntu Touch Mainline Porting Guide for Toucharium
+# Ubuntu Touch Porting Notes (`PORTING.md`)
 
-This document details how **Toucharium (Horizon 0.1.0-alpha)** adapts **Ubuntu Touch 24.04-2.x** to run on mainline Linux inside the **Kernarium** runtime on iOS (and QEMU ARM64 during Linux CI testing) without Halium, Android blobs, or LineageOS images.
-
-## 1. Upstream Base & Design Philosophy
-
-- **Kernarium Runtime Base**: Upstream commit `66be6aed2249be376ee43760ae4b54e72cc95b9e`.
-- **Guest Kernel on iOS**: Linux `6.18.60` User-Mode Linux (`KRuntime_6_18_4K.framework`) compiled as native ARM64 Mach-O `__TEXT,__uml_elf`, using 4 KiB guest pages inside Apple's 16 KiB host pages.
-- **ARM64 Userspace Execution**: Kernarium's threaded gadget interpreter (works without JIT or jailbreak) with optional JIT acceleration via StikDebug (`prepare_jit` / `jit_matches_prepared`).
-- **Ubuntu Touch Userspace**: Official Ubuntu `24.04.5` LTS ARM64 base + official UBports `24.04-2.x` mainline APT repository (`http://repo.ubports.com/`). No Halium (`lxc-android-config`, `libhybris`, Android binder HALs) is required.
+**Lomirium OS 0.1.0 Alpha (Horizon)** runs mainline ARM64 Ubuntu Touch (`24.04-2.x` on Ubuntu `24.04.5 LTS` Noble) without Halium, Android proprietary blobs, or LineageOS vendor partitions.
 
 ---
 
-## 2. Kernel Feature Compatibility Audit (`mainline-6.18` UML)
+## 1. Architecture Stack
 
-Audited directly against [`kernel/common/config/darwin-uml.fragment`](kernel/common/config/darwin-uml.fragment) and [`kernel/mainline-6.18/config/mainline.fragment`](kernel/mainline-6.18/config/mainline.fragment):
-
-| Subsystem | Kernel Config Status | Notes for Ubuntu Touch |
-|---|---|---|
-| **Namespaces** | Built-in (`USER_NS`, `PID_NS`, `NET_NS`, `IPC_NS`, `UTS_NS`, `TIME_NS`, `CGROUP_NS`) | Full systemd sandboxing & user namespaces supported. |
-| **Cgroups v1 & v2** | Built-in (`CGROUPS`, `MEMCG`, `PIDS`, `FREEZER`, `BPF`, `CGROUP_DEVICE`) | systemd unified cgroup v2 hierarchy mounts cleanly. |
-| **DRM / Virtio-GPU** | Built-in (`DRM`, `DRM_VIRTIO_GPU`, `DRM_VIRTIO_GPU_KMS`, `DRM_FBDEV_EMULATION`) | Exposes `/dev/dri/card0` (and `renderD128` when 3D Virgl/Venus is active) for Mir Mesa KMS + Mesa EGL/GLES2. |
-| **Shared Memory** | Built-in (`TMPFS_XATTR`, `TMPFS_POSIX_ACL`, `SYSVIPC`, `MEMFD_CREATE`) | Required by Wayland/Mir `wl_shm` buffers, PulseAudio, and Qt. |
-| **Unix Sockets & vsock** | Built-in (`UNIX`, `VIRTIO_VSOCKETS`) | Powers D-Bus, Mir/Wayland sockets, and `toucharium-agent` on `AF_VSOCK` port `5600`. |
-| **Input Devices** | Built-in (`INPUT_EVDEV`, `INPUT_UINPUT`, `VIRTIO_INPUT`) | 10-point multitouch touchscreen + virtual keyboard + (API 58) hardware keyboard, mouse, and absolute pointer. |
-| **Virtual Terminals** | Built-in (`VT`, `TTY`, `tty0`–`tty63`, `ttyS0`) | LightDM binds VT7; serial console runs on `ttyS0` (Kernarium) / `ttyAMA0` (QEMU). |
-| **systemd Requirements** | Built-in (`DEVTMPFS`, `AUTOFS_FS`, `FANOTIFY`, `EPOLL`, `SIGNALFD`, `TIMERFD`) | Full `systemd` PID 1 + `udev` + `logind` boot cleanly. |
-| **AppArmor vs Smack** | Upstream `mainline.fragment` enables **Smack** (`CONFIG_SECURITY_SMACK=y`, `CONFIG_LSM="landlock,lockdown,yama,loadpin,safesetid,smack,ipe,bpf"`) | Linux exclusive LSM slots prevent enabling both Smack and AppArmor simultaneously without rebuilding the kernel. Toucharium preserves all upstream LSMs intact (never disables security globally) and provides an optional [`kernel/mainline-6.18/config/toucharium-apparmor.fragment`](kernel/mainline-6.18/config/toucharium-apparmor.fragment) for AppArmor-enabled custom kernel builds. On unmodified upstream `KRuntime_6_18_4K`, Ubuntu Touch userspace degrades `aa-exec`/Click confinement cleanly without stalling boot. |
-
----
-
-## 3. Runtime Extensions Added for Toucharium (API 57 → API 58)
-
-1. **Persistent ext4 Overlay (`UML_BOOT_UPPER=ext4-persist`)**:
-   - Upstream Kernarium's Linux runtime (`Kernarium/Runtime/KernariumRuntime.mm`) formatted `/dev/ubdb` via `mkfs.ext4 -F` on every boot (`UML_BOOT_UPPER=ext4`), erasing all guest modifications.
-   - Toucharium added `UML_BOOT_UPPER=ext4-persist` to [`tools/rootfs/boot-ramdisk/init`](tools/rootfs/boot-ramdisk/init):
-     - Formats `/dev/ubdb` **once** on first boot (`UML_BOOT_PERSIST_FORMAT`).
-     - On subsequent boots, verifies filesystem integrity with `e2fsck -p` (falling back to `-y` on unclean crash recovery) (`UML_BOOT_PERSIST_CHECK`).
-     - When `UML_BOOT_GROW=1` and the host safely grew `userdata.ext4`, runs offline `resize2fs` automatically before mounting the overlay.
-   - Upstream `UML_BOOT_UPPER=ext4`, `tmpfs`, and `none` modes remain 100% unchanged.
-2. **Linux Boot Flags (`kernarium_runtime_boot.linux_boot_flags`, API 58)**:
-   - `KERNARIUM_RUNTIME_LINUX_PERSIST_OVERLAY` (`1 << 0`): selects `ext4-persist` + `UML_BOOT_GROW=1`.
-   - `KERNARIUM_RUNTIME_LINUX_RECOVERY_MODE` (`1 << 1`): boots `systemd.unit=rescue.target`.
-   - `KERNARIUM_RUNTIME_LINUX_SOFTWARE_RENDER` (`1 << 2`): passes `toucharium.swrender=1` so the guest selects Mesa `llvmpipe`.
-3. **Linux Hardware Input Support**:
-   - Enabled `hardwareKeyboard`, `hardwareMouse`, `hardwarePointer`, `hardwareInput`, and `ActiveHardwareInputRun` in `KernariumRuntime.mm` for Linux guests (previously compiled only under `#if KERNARIUM_RUNTIME_ANDROID_GUEST`), enabling Bluetooth keyboard, mouse, and trackpad forwarding via `GuestHardwareInput`.
+```
+Lomirium.app (Native SwiftUI, iOS 26+, space.dksocial.lomirium)
+├── Virtual Machine Manager & Setup Wizard (SHA-256 + EROFS + ext4-persist)
+├── Kernarium Runtime (GPL-2.0-or-later, API 58)
+│   ├── ARM64 User-Mode Linux (mainline 6.18 + AppArmor enabled)
+│   ├── Interpreter (default, no JIT required) & Optional JIT (StikDebug)
+│   ├── Virtio-GPU (Metal / KosmicKrisp / Vulkan / Zink / Mesa + llvmpipe fallback)
+│   ├── Virtio-blk (RO EROFS /dev/ubda + RW persistent ext4 /dev/ubdb)
+│   ├── Virtio-input (Multitouch, hardware keyboard, mouse, trackpad)
+│   ├── Audio & SLiRP User Networking
+└── Lomirium OS Guest (Ubuntu Touch 24.04-2.x ARM64, 1,108 packages)
+    ├── systemd + D-Bus + udev + NetworkManager + polkit + upower
+    ├── LightDM (type=unity, user-session=ubuntu-touch, lsc-wrapper)
+    ├── Mir 1.8.3 / 2.20.2 + Mesa 24.0.9 + liblomirium-mir-gpu.so (GPL-2.0)
+    ├── Qt 5 / Qt 6 + QtMir + Lomiri Shell & Greeter + Maliit OSK
+    └── Persistent Lomirium OS Branding Layer (apply-branding.sh)
+```
 
 ---
 
-## 4. Graphics Pipeline Adaptation (Mir + Lomiri + Mesa)
+## 2. Key Technical Porting Adaptations
 
-Andarium's Android SurfaceFlinger/HWComposer stack is **not** compatible with Ubuntu Touch's Mir/Lomiri compositor. Toucharium adapts the mainline Linux DRM/KMS path:
+### 2.1 Mainline Kernel & Security Subsystems
+- **AppArmor**: Enabled via `CONFIG_SECURITY_APPARMOR=y` in `kernel/mainline-6.18/config/mainline.fragment` (selectively reused from `kobewang126/Kernarium`, GPL-2.0-or-later) while keeping Smack default for generic Linux guests; Ubuntu Touch selects AppArmor via `lsm=` at boot. Custom Virtio-GPU uevent read rule installed at `/usr/share/apparmor/hardware/graphics.d/lomirium-virtio`.
+- **Namespaces, Cgroups, Shared Memory, Unix Sockets**: Supported by mainline Linux 6.18 UML / 6.8 QEMU kernels; systemd boots cleanly with `dbus-user-session`, `systemd-logind`, and `polkitd`.
+- **Persistent Overlay (`UML_BOOT_UPPER=ext4-persist`)**: Implemented in `tools/rootfs/boot-ramdisk/init`. Detects existing ext4 partitions using both `blkid` and `dumpe2fs -h` (`0xEF53` superblock magic) to prevent accidental re-formatting after unclean power cuts, runs `e2fsck -p` (falling back to `-y` when status ≥ 4), and supports offline `resize2fs` (`UML_BOOT_GROW=1`).
 
-- **Physical iOS Device (Hardware Accelerated)**:
-  `Lomiri (Qt5/Qt6 + QtMir) → Mir (mesa-kms / gbm-kms) → Guest Mesa EGL/GLES2 (virgl) → Linux Virtio-GPU DRM/KMS → vhost-user → virglrenderer → Mesa Zink (Vulkan) → KosmicKrisp (Metal 4) → MTKView`
-- **Fallback / iOS Simulator / QEMU TCG (Software Rendering)**:
-  `Lomiri → Mir (mesa-kms / gbm-kms) → Guest Mesa EGL/GLES2 (llvmpipe) → Virtio-GPU DRM dumb/fb buffers → MTKView / QEMU display`
-- **Automatic Backend Selection (`toucharium-device-init`)**:
-  At boot before LightDM starts, `/usr/local/libexec/toucharium-device-init` checks `/proc/cmdline` (`toucharium.swrender=1`) and `/dev/dri/renderD128` availability. When 3D render nodes are absent or software mode is requested, it writes `LIBGL_ALWAYS_SOFTWARE=1` and `GALLIUM_DRIVER=llvmpipe` into `/run/toucharium-graphics.env` (sourced by LightDM and Lomiri user sessions) and records the active renderer in `/run/toucharium-renderer`.
+### 2.2 Graphics Pipeline (Mir + Mesa 24.0.9 + Virtio-GPU + LLVMpipe Fallback)
+- **Mir KMS Modeset Probe**: `/etc/default/lsc-wrapper.d/90-lomirium.conf` sets `MIR_MESA_KMS_DISABLE_MODESET_PROBE=1` (adapted from `kobewang126/Kernarium`, GPL-2.0-or-later) so `lomiri-system-compositor` initializes cleanly on virtual Virtio-GPU DRM/KMS connectors (`/dev/dri/card0`).
+- **Mir GBM Image Validation Shim (`liblomirium-mir-gpu.so`)**: Cross-compiled for ARM64 from GPL-2.0-or-later `tools/rootfs/toucharium/gpu-compat/mir_gpu_compat.c` (adapted from `kobewang126/Kernarium/tools/rootfs/ubuntu-touch/gpu-compat/gpu_compat.cpp`). Verified 100% byte-for-byte ABI match against UBports `24.04-2.x` `libgbm.so.1.0.0` (`bb2af01c...`) and `libEGL_mesa.so.0.0.0` (`50a68284...`). Self-guarding and preloaded into Lomiri shell/greeter user units.
+- **Software Rendering Fallback**: `toucharium-device-init` checks `/proc/cmdline` (`toucharium.swrender=1`) and `/dev/dri/renderD128` at early boot, writing `/run/toucharium-graphics.env` (`LIBGL_ALWAYS_SOFTWARE=1`, `GALLIUM_DRIVER=llvmpipe`, `MESA_LOADER_DRIVER_OVERRIDE=kms_swrast`) when hardware Virgl/KosmicKrisp acceleration is unavailable or disabled.
+- **Seat & Device Permissions**: `/etc/udev/rules.d/70-lomirium-virtual-devices.rules` tags `/dev/dri/card*` with `TAG+="uaccess", TAG+="seat"` and grants `video`/`render`/`input` group access.
 
----
+### 2.3 Virtual Touchscreen, Display & Hardware Service Adaptation
+- **Mir Display-Wall Touch Mapping**: `lomirium-input.service` runs `/usr/libexec/lomirium-configure-input` (adapted from `kobewang126/Kernarium`, GPL-2.0-or-later) against both `/run/mir_socket` and `/run/user/32011/mir_socket_trusted`, mapping `"Kernarium Touchscreen"`, `"QEMU Virtio Tablet"`, and `"Virtio Tablet"` to display-wall mode (`1`).
+- **Display Wake**: `lomirium-display.service` executes `/usr/sbin/repowerd-cli display on` while `keep-display-on-during-boot.service` (which blocked `graphical.target` for 300s) is masked.
+- **Absent Physical Hardware**: `ofono`, `ModemManager`, `bluetooth`, `bluebinder`, `gpsd`, `biometryd`, `usb-moded`, `lxc-android-config`, `android-mount`, `waydroid-container`, `hfd-service`, and `sensorfw` are masked cleanly so boot never stalls waiting for non-existent cellular/GPS/modem hardware.
+- **LightDM Session Alignment**: `/etc/lightdm/lightdm.conf.d/90-phablet.conf` sets `autologin-user=phablet`, `user-session=ubuntu-touch`, and `greeter-session=lomiri-greeter` matching UBports `52-ubuntu-touch.conf`, with `/etc/X11/default-display-manager` set to `/usr/sbin/lightdm`.
+- **AccountsService Locale Guard**: `lomirium-locale.service` ensures `LANG=C.UTF-8` exists before `accounts-daemon.service` starts so first-session language calls never stall.
 
-## 5. Virtual Hardware & Service Adaptation
-
-Ubuntu Touch targets mobile phones with modems, GPS receivers, Android camera HALs, and vibration hardware. Inside a virtualized iOS sandbox, these physical devices do not exist. To prevent boot stalls or systemd degradation:
-
-- **Masked hardware-only units**: `ofono.service`, `ModemManager.service`, `bluetooth.service`, `bluebinder.service`, `gpsd.service`, `gpsd.socket`, `biometryd.service`, `usb-moded.service`, `lxc-android-config.service`, `android-mount.service`, `waydroid-container.service`, `hfd-service.service`, `sensorfw.service`, `NetworkManager-wait-online.service`, `systemd-networkd-wait-online.service`.
-- **DeviceInfo profile**: `/etc/deviceinfo/devices/toucharium.yaml` & `default.yaml` declare `DeviceType: phone`, `GridUnit: 24`, `SupportedOrientations: [Portrait, Landscape, InvertedLandscape]`, `MirServer: mir1` / mainline KMS settings.
-- **Networking**: `/lib/netplan/01-network-manager-all.yaml` hands Virtio-Net Ethernet (`eth0` / `enp*`) over Kernarium's user-mode SLiRP stack to `NetworkManager`, enabling full offline boot and seamless online access without root or VPN profiles.
-- **Input Rules**: `/etc/udev/rules.d/59-toucharium-input.rules` tags Virtio touchscreen/tablet, keyboard, and pointer devices for `libinput` and grants `input` group permissions.
+### 2.4 Persistent Lomirium OS Branding (`apply-branding.sh`)
+- Configured strictly through **non-locked defaults** (`90_lomirium-branding.gschema.override`, `/etc/dconf/db/local.d/10-lomirium-branding` with `user-db:user` first, `/etc/skel/.config/{lomiri-ui-toolkit,ubuntu-ui-toolkit}/theme.ini`, and `/etc/xdg/`).
+- Applied automatically to all new installations and newly created users, works 100% offline, never overwrites personal user preferences on updates, and preserves `ID=ubuntu`, `ID_LIKE=debian`, `VERSION_CODENAME=noble`, `UBUNTU_CODENAME=noble`, `DISTRIB_ID=Ubuntu`, `DISTRIB_RELEASE=24.04`, and `DISTRIB_CODENAME=noble` for 100% Ubuntu/UBports APT compatibility.
+- **OpenStore Click Packages**: 9 official Click packages (`calculator`, `calendar`, `clock`, `filemanager`, `gallery`, `music`, `openstore`, `terminal`, `weather`) are downloaded and archived in `.build/toucharium-rootfs/cache/clicks/`. Their installation inside unprivileged user namespaces hits `os.setgroups()` `PermissionError`; installation is intentionally deferred to a root-capable CI runner or booted guest (`pkcon install-local`) without blocking the core system boot.

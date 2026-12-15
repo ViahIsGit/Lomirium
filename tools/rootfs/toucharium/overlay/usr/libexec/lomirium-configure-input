@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Adapted from kobewang126/Kernarium tools/rootfs/ubuntu-touch/configure-input.py
+# (commit c86faa29ce00dda0aa63b7010b2c725fff12a32d, GPL-2.0-or-later).
+"""Map virtual touchscreens (Kernarium & QEMU) onto Mir's display wall."""
+from __future__ import annotations
+
+import argparse
+import ctypes as C
+from pathlib import Path
+import pwd
+import signal
+import sys
+import time
+
+MATCH_DEVICES = (
+    b"Kernarium Touchscreen",
+    b"QEMU Virtio Tablet",
+    b"Virtio Tablet",
+    b"virtio-tablet",
+)
+
+
+def configure(socket: Path, deadline: float) -> None:
+    while not socket.exists():
+        if time.monotonic() >= deadline:
+            raise RuntimeError("system compositor socket did not appear")
+        time.sleep(0.2)
+
+    mir = C.CDLL("libmirclient.so.9")
+    pointer, string = C.c_void_p, C.c_char_p
+    error_callback = C.CFUNCTYPE(None, pointer, pointer, pointer)
+    declarations = {
+        "mir_connect_sync": (pointer, [string, string]),
+        "mir_connection_is_valid": (C.c_bool, [pointer]),
+        "mir_connection_get_error_message": (string, [pointer]),
+        "mir_connection_release": (None, [pointer]),
+        "mir_connection_create_input_config": (pointer, [pointer]),
+        "mir_input_config_release": (None, [pointer]),
+        "mir_input_config_device_count": (C.c_size_t, [pointer]),
+        "mir_input_config_get_mutable_device": (pointer, [pointer, C.c_size_t]),
+        "mir_input_device_get_name": (string, [pointer]),
+        "mir_input_device_get_mutable_touchscreen_config": (pointer, [pointer]),
+        "mir_touchscreen_config_get_mapping_mode": (C.c_int, [pointer]),
+        "mir_touchscreen_config_set_mapping_mode": (None, [pointer, C.c_int]),
+        "mir_connection_set_base_input_config": (None, [pointer, pointer]),
+        "mir_connection_set_error_callback": (None, [pointer, error_callback, pointer]),
+        "mir_error_get_domain": (C.c_int, [pointer]),
+        "mir_error_get_code": (C.c_uint32, [pointer]),
+    }
+    for name, (result, arguments) in declarations.items():
+        function = getattr(mir, name)
+        function.restype = result
+        function.argtypes = arguments
+
+    errors: list[tuple[int, int]] = []
+
+    @error_callback
+    def failed(_connection, error, _context):
+        errors.append((mir.mir_error_get_domain(error), mir.mir_error_get_code(error)))
+
+    connection = mir.mir_connect_sync(str(socket).encode(), b"lomirium-input")
+    if not connection:
+        raise RuntimeError("cannot create Mir connection")
+    try:
+        if not mir.mir_connection_is_valid(connection):
+            raise RuntimeError(mir.mir_connection_get_error_message(connection).decode())
+        mir.mir_connection_set_error_callback(connection, failed, None)
+        requested = False
+        matched = False
+        while time.monotonic() < deadline:
+            if errors:
+                raise RuntimeError(f"Mir rejected input configuration: {errors}")
+            configuration = mir.mir_connection_create_input_config(connection)
+            if not configuration:
+                raise RuntimeError("cannot read Mir input configuration")
+            try:
+                found = False
+                changed = False
+                for index in range(mir.mir_input_config_device_count(configuration)):
+                    device = mir.mir_input_config_get_mutable_device(configuration, index)
+                    dev_name = mir.mir_input_device_get_name(device) or b""
+                    if not any(m in dev_name for m in MATCH_DEVICES):
+                        continue
+                    touchscreen = mir.mir_input_device_get_mutable_touchscreen_config(device)
+                    if not touchscreen:
+                        continue
+                    found = True
+                    if not matched:
+                        print(f"lomirium-input: virtual touch device detected: {dev_name.decode(errors='replace')}", flush=True)
+                        matched = True
+                    if mir.mir_touchscreen_config_get_mapping_mode(touchscreen) != 1:
+                        mir.mir_touchscreen_config_set_mapping_mode(touchscreen, 1)
+                        changed = True
+                if found and not changed:
+                    print("lomirium-input: display-wall mapping acknowledged by compositor", flush=True)
+                    break
+                if changed and not requested:
+                    mir.mir_connection_set_base_input_config(connection, configuration)
+                    requested = True
+            finally:
+                mir.mir_input_config_release(configuration)
+            time.sleep(0.2)
+        else:
+            if not matched:
+                raise RuntimeError("virtual touchscreen did not appear")
+            raise RuntimeError("virtual touchscreen mapping was not acknowledged")
+    finally:
+        mir.mir_connection_release(connection)
+    print(f"lomirium-input: virtual touchscreen mapped at {socket}", flush=True)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--socket", type=Path)
+    options = parser.parse_args()
+    sockets = [options.socket] if options.socket else [
+        Path("/run/mir_socket"),
+        Path("/run/user") / str(pwd.getpwnam("phablet").pw_uid) / "mir_socket_trusted",
+    ]
+    signal.alarm(135)
+    deadline = time.monotonic() + 120
+    try:
+        for sock in sockets:
+            configure(sock, deadline)
+    except (OSError, RuntimeError) as error:
+        print(f"lomirium-input: {error}", file=sys.stderr)
+        return 1
+    finally:
+        signal.alarm(0)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

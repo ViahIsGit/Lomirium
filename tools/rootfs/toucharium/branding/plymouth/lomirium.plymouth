@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Lomirium Horizon
+Description=Lomirium OS OLED boot splash by DKLabs
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/lomirium
+ScriptFile=/usr/share/plymouth/themes/lomirium/lomirium.script

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-name: Package Toucharium Release Bundle
+name: Package Lomirium Release Bundle
 
 on:
   push:
@@ -20,16 +20,16 @@ jobs:
     name: Package Clean Source Archive
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout Toucharium
+      - name: Checkout Lomirium
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Create clean Toucharium-Source.zip (git archive)
+      - name: Create clean Lomirium-Source.zip (git archive)
         run: |
           mkdir -p dist
-          git archive --format=zip --prefix=Toucharium/ -o dist/Toucharium-Source.zip HEAD
-          (cd dist && sha256sum Toucharium-Source.zip > SHA256SUMS.source)
+          git archive --format=zip --prefix=Lomirium/ -o dist/Lomirium-Source.zip HEAD
+          (cd dist && sha256sum Lomirium-Source.zip > SHA256SUMS.source)
           ls -lh dist/
 
       - name: Upload clean source archive
@@ -37,6 +37,6 @@ jobs:
         with:
           name: toucharium-source-zip
           path: |
-            dist/Toucharium-Source.zip
+            dist/Lomirium-Source.zip
             dist/SHA256SUMS.source
           retention-days: 30

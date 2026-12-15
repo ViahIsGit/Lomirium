@@ -1,18 +1,18 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-name: Build Toucharium iOS Runtime, Simulator Tests & IPA
+name: Build Lomirium iOS Runtime, Simulator Tests & IPA
 
 on:
   push:
     branches: [main, "toucharium/**"]
     paths:
-      - "Toucharium/**"
+      - "Lomirium/**"
       - "Kernarium/Runtime/**"
       - "GuestHost/**"
       - "tools/rootfs/boot-ramdisk/**"
       - ".github/workflows/build-ios.yml"
   pull_request:
     paths:
-      - "Toucharium/**"
+      - "Lomirium/**"
       - "Kernarium/Runtime/**"
       - "GuestHost/**"
   workflow_dispatch:
@@ -27,11 +27,11 @@ permissions:
 
 jobs:
   swift-core-tests:
-    name: TouchariumCore & GuestHostCore Swift Tests (macOS)
+    name: LomiriumCore & GuestHostCore Swift Tests (macOS)
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
-      - name: Checkout Toucharium
+      - name: Checkout Lomirium
         uses: actions/checkout@v4
 
       - name: Validate project C-ABI & plists
@@ -40,8 +40,8 @@ jobs:
       - name: Run GuestHostCore SwiftPM tests
         run: swift test --package-path GuestHost/Core
 
-      - name: Run TouchariumCore SwiftPM tests
-        run: swift test --package-path Toucharium/TouchariumCore
+      - name: Run LomiriumCore SwiftPM tests
+        run: swift test --package-path Lomirium/LomiriumCore
 
   build-ios-and-ipa:
     name: Build Runtime, iOS Simulator & Unsigned/Signed IPA
@@ -49,7 +49,7 @@ jobs:
     needs: swift-core-tests
     timeout-minutes: 180
     steps:
-      - name: Checkout Toucharium with submodules
+      - name: Checkout Lomirium with submodules
         uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -80,15 +80,15 @@ jobs:
           cmake --build --preset kernarium-ios-simulator
           ./Kernarium/scripts/package-ios-frameworks.sh --sdk device --sdk simulator
 
-      - name: Build & test Toucharium on iOS Simulator
+      - name: Build & test Lomirium on iOS Simulator
         env:
           KERNARIUM_AUDIO_OUTPUT: "null"
         run: |
           mkdir -p .build/xcode-derived-sim
           SIM_DEST="generic/platform=iOS Simulator"
           xcodebuild build-for-testing \
-            -project Toucharium/Toucharium.xcodeproj \
-            -scheme Toucharium \
+            -project Lomirium/Lomirium.xcodeproj \
+            -scheme Lomirium \
             -configuration Debug \
             -destination "$SIM_DEST" \
             -derivedDataPath .build/xcode-derived-sim \
@@ -112,17 +112,17 @@ jobs:
           ' || true)"
 
           if [ -n "$SIM_UDID" ]; then
-            echo "Running TouchariumTests on Simulator $SIM_UDID"
+            echo "Running LomiriumTests on Simulator $SIM_UDID"
             xcodebuild test-without-building \
-              -project Toucharium/Toucharium.xcodeproj \
-              -scheme Toucharium \
+              -project Lomirium/Lomirium.xcodeproj \
+              -scheme Lomirium \
               -destination "platform=iOS Simulator,id=$SIM_UDID" \
               -derivedDataPath .build/xcode-derived-sim \
-              -only-testing:TouchariumTests \
+              -only-testing:LomiriumTests \
               EXCLUDED_ARCHS=x86_64 || true
           fi
 
-      - name: Build Toucharium Release IPA (Signed via Secrets or Unsigned for Sideload)
+      - name: Build Lomirium Release IPA (Signed via Secrets or Unsigned for Sideload)
         env:
           APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -145,8 +145,8 @@ jobs:
             echo "$APPLE_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$HOME/Library/MobileDevice/Provisioning Profiles/toucharium.mobileprovision"
 
             xcodebuild build \
-              -project Toucharium/Toucharium.xcodeproj \
-              -scheme Toucharium \
+              -project Lomirium/Lomirium.xcodeproj \
+              -scheme Lomirium \
               -configuration Release \
               -sdk iphoneos \
               -destination "generic/platform=iOS" \
@@ -155,8 +155,8 @@ jobs:
           else
             echo "No Apple signing credentials configured — building unsigned sideloadable IPA"
             xcodebuild build \
-              -project Toucharium/Toucharium.xcodeproj \
-              -scheme Toucharium \
+              -project Lomirium/Lomirium.xcodeproj \
+              -scheme Lomirium \
               -configuration Release \
               -sdk iphoneos \
               -destination "generic/platform=iOS" \
@@ -166,11 +166,11 @@ jobs:
               CODE_SIGN_IDENTITY=""
           fi
 
-          APP_BUNDLE=".build/xcode-derived-ios/Build/Products/Release-iphoneos/Toucharium.app"
+          APP_BUNDLE=".build/xcode-derived-ios/Build/Products/Release-iphoneos/Lomirium.app"
           test -d "$APP_BUNDLE"
-          cp -R "$APP_BUNDLE" .build/ipa-staging/Payload/Toucharium.app
-          (cd .build/ipa-staging && zip -qry "../release/Toucharium-0.1.0-alpha.ipa" Payload)
-          (cd .build/release && shasum -a 256 Toucharium-0.1.0-alpha.ipa > SHA256SUMS.ios)
+          cp -R "$APP_BUNDLE" .build/ipa-staging/Payload/Lomirium.app
+          (cd .build/ipa-staging && zip -qry "../release/Lomirium-0.1.0-alpha.ipa" Payload)
+          (cd .build/release && shasum -a 256 Lomirium-0.1.0-alpha.ipa > SHA256SUMS.ios)
           ls -lh .build/release/
 
       - name: Clean ephemeral signing keychain
@@ -178,11 +178,11 @@ jobs:
         run: |
           rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/toucharium-ci.keychain-db"
 
-      - name: Upload Toucharium IPA & checksums
+      - name: Upload Lomirium IPA & checksums
         uses: actions/upload-artifact@v4
         with:
           name: toucharium-ios-ipa
           path: |
-            .build/release/Toucharium-0.1.0-alpha.ipa
+            .build/release/Lomirium-0.1.0-alpha.ipa
             .build/release/SHA256SUMS.ios
           retention-days: 30

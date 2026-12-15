@@ -4,7 +4,7 @@
 
 Runs on Linux CI and development machines where Xcode is unavailable to catch:
 - Any invented or misspelled KernariumRuntime / KernariumRuntimeLoader C symbols or boot fields
-- Invalid Info.plist / Toucharium.entitlements / PrivacyInfo.xcprivacy / .xcscheme / .icon JSON
+- Invalid Info.plist / Lomirium.entitlements / PrivacyInfo.xcprivacy / .xcscheme / .icon JSON
 - Missing asset files referenced by Assets.xcassets or Horizon.icon
 - Unbalanced braces in Swift sources or project.pbxproj
 - Accidentally hardcoded Apple signing credentials or host filesystem paths
@@ -20,7 +20,7 @@ import sys
 import xml.etree.ElementTree as ET
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
-TOUCHARIUM_DIR = REPO_ROOT / "Toucharium"
+TOUCHARIUM_DIR = REPO_ROOT / "Lomirium"
 RUNTIME_H = REPO_ROOT / "Kernarium" / "Runtime" / "KernariumRuntime.h"
 LOADER_H = REPO_ROOT / "GuestHost" / "Sources" / "KernariumRuntimeLoader.h"
 
@@ -56,7 +56,7 @@ def check_swift_sources(declared_c: set[str], boot_fields: set[str]) -> list[str
     errors: list[str] = []
     swift_files = sorted(TOUCHARIUM_DIR.rglob("*.swift"))
     if not swift_files:
-        return ["No Swift files found under Toucharium/"]
+        return ["No Swift files found under Lomirium/"]
 
     for sf in swift_files:
         content = sf.read_text(encoding="utf-8")
@@ -92,7 +92,7 @@ def check_plists_and_json() -> list[str]:
     errors: list[str] = []
     for plist_path in (
         TOUCHARIUM_DIR / "Config" / "Info.plist",
-        TOUCHARIUM_DIR / "Config" / "Toucharium.entitlements",
+        TOUCHARIUM_DIR / "Config" / "Lomirium.entitlements",
         TOUCHARIUM_DIR / "Config" / "PrivacyInfo.xcprivacy",
     ):
         try:
@@ -101,13 +101,13 @@ def check_plists_and_json() -> list[str]:
         except Exception as exc:
             errors.append(f"{plist_path.relative_to(REPO_ROOT)}: invalid plist: {exc}")
 
-    scheme = TOUCHARIUM_DIR / "Toucharium.xcodeproj" / "xcshareddata" / "xcschemes" / "Toucharium.xcscheme"
+    scheme = TOUCHARIUM_DIR / "Lomirium.xcodeproj" / "xcshareddata" / "xcschemes" / "Lomirium.xcscheme"
     try:
         ET.parse(scheme)
     except Exception as exc:
         errors.append(f"{scheme.relative_to(REPO_ROOT)}: invalid XML scheme: {exc}")
 
-    pbxproj = TOUCHARIUM_DIR / "Toucharium.xcodeproj" / "project.pbxproj"
+    pbxproj = TOUCHARIUM_DIR / "Lomirium.xcodeproj" / "project.pbxproj"
     pbx_text = pbxproj.read_text(encoding="utf-8")
     if pbx_text.count("{") != pbx_text.count("}") or pbx_text.count("(") != pbx_text.count(")"):
         errors.append("project.pbxproj: unbalanced braces or parentheses")
@@ -115,7 +115,7 @@ def check_plists_and_json() -> list[str]:
         errors.append("project.pbxproj: hardcoded DEVELOPMENT_TEAM forbidden")
 
     # Validate Horizon.icon bundle
-    icon_dir = TOUCHARIUM_DIR / "Toucharium" / "Assets" / "Horizon.icon"
+    icon_dir = TOUCHARIUM_DIR / "Lomirium" / "Assets" / "Horizon.icon"
     icon_json = json.loads((icon_dir / "icon.json").read_text(encoding="utf-8"))
     for group in icon_json.get("groups", []):
         for layer in group.get("layers", []):
@@ -125,7 +125,7 @@ def check_plists_and_json() -> list[str]:
                     errors.append(f"Horizon.icon missing layer SVG: {spec['value']}")
 
     # Validate Assets.xcassets image references
-    xcassets = TOUCHARIUM_DIR / "Toucharium" / "Assets" / "Assets.xcassets"
+    xcassets = TOUCHARIUM_DIR / "Lomirium" / "Assets" / "Assets.xcassets"
     for cj in xcassets.rglob("Contents.json"):
         data = json.loads(cj.read_text(encoding="utf-8"))
         for img in data.get("images", []):

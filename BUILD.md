@@ -1,140 +1,111 @@
-# Building Toucharium
+# Building Lomirium (`0.1.0-alpha` — Horizon)
 
-This guide explains how to reproduce every component of **Toucharium 0.1.0-alpha (Horizon)** by **DKLabs** — both via GitHub Actions (requiring no physical Mac) and locally on Linux or macOS.
+**Lomirium** (`space.dksocial.lomirium`, maintained by DKLabs) is a free and open-source iOS ARM64 application that runs real Ubuntu Touch (`24.04-2.x`, Mir + Lomiri) locally using the GPL-2.0-or-later Kernarium runtime.
 
-## 1. Upstream Revision & License
-
-- **Upstream Kernarium commit**: `66be6aed2249be376ee43760ae4b54e72cc95b9e` (`https://github.com/imxieyi/Kernarium`)
-- **Upstream UBports APT channel**: `http://repo.ubports.com/ 24.04-2.x main`
-- **Ubuntu Base**: `24.04.5` LTS ARM64 (`SHA-256: a91d5a93010193712d346d761372b7c9db6dfcf093893161c64ca107f05914f2`)
-- **License**: `GPL-2.0-or-later` (see [`LICENSE`](LICENSE) and [`LICENSES/`](LICENSES/)).
+> **No physical Mac required for end users or Linux contributors**: GitHub Actions workflows in [`.github/workflows/`](.github/workflows/) build the ARM64 rootfs on Linux runners and the iOS runtime + SwiftUI app + IPA on macOS Xcode runners.
 
 ---
 
-## 2. Building on GitHub Actions (No Physical Mac Required)
+## 1. Repository Layout
 
-Toucharium ships three automated workflows in `.github/workflows/`:
-
-1. **`.github/workflows/build-rootfs.yml`** (Ubuntu 24.04 Linux runner):
-   - Validates iOS C-ABI symbols, plists, and boot-ramdisk unit tests.
-   - Builds `Toucharium-RootFS-arm64.tar.zst` and `Toucharium-RootFS-arm64.erofs`.
-   - Boots the image in `qemu-system-aarch64` to verify Phases 1–4 and capture framebuffer screenshots.
-   - Publishes rootfs, checksums, package list, and QEMU screenshots as workflow artifacts.
-2. **`.github/workflows/build-ios.yml`** (macOS runner with Xcode 26/27):
-   - Runs `swift test` on `GuestHost/Core` and `Toucharium/TouchariumCore`.
-   - Prepares and builds Kernarium iOS runtime dependencies (`dependencies/prepare.sh`, `build.sh`, `build-ios-network.sh`, `build-apple-gpu.sh`).
-   - Compiles `kernarium-ios-device` & `kernarium-ios-simulator` (`KRuntime_6_18_4K`) and packages XCFrameworks via `Kernarium/scripts/package-ios-frameworks.sh`.
-   - Compiles `Toucharium.xcodeproj` for iOS Simulator and runs `TouchariumTests`.
-   - Compiles Release for `iphoneos` and packages `Toucharium-0.1.0-alpha.ipa`:
-     - **With Apple secrets** (`APPLE_CERTIFICATE_P12_BASE64`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_PROVISIONING_PROFILE_BASE64`, `APPLE_DEVELOPMENT_TEAM`): signs with an ephemeral CI keychain.
-     - **Without Apple secrets**: builds an **unsigned IPA** (`CODE_SIGNING_ALLOWED=NO`) ready for AltStore, SideStore, or Sideloadly.
-3. **`.github/workflows/release.yml`**:
-   - Produces clean `Toucharium-Source.zip` via `git archive` (no caches or build artifacts) and SHA-256 checksums.
+- `Lomirium/` — Native SwiftUI iOS app (`Lomirium.xcodeproj`, scheme `Lomirium`, min iOS 26.0, priority device iPhone 16 / iOS 27.3), `LomiriumCore` Swift Package, unit tests (`LomiriumTests`), UI tests (`LomiriumUITests`), `Horizon.icon`, and `Assets.xcassets`.
+- `Kernarium/` — Upstream Kernarium C/C++/Objective-C++ ARM64 User-Mode Linux runtime (`KernariumRuntime.h` API 58 with persistent Linux ext4 overlay, recovery mode, software render toggle, and Virtio keyboard/mouse/pointer support).
+- `kernel/mainline-6.18/` — Mainline Linux 6.18 UML kernel patch series and config fragments (`mainline.fragment` with `CONFIG_SECURITY_APPARMOR=y`, plus `lomirium-apparmor.fragment`).
+- `tools/rootfs/boot-ramdisk/` — Guest early-boot `/init` supporting `UML_BOOT_UPPER=ext4-persist`, `blkid` + `dumpe2fs` (`0xEF53`) ext4 detection, crash-safe `e2fsck`, and offline `resize2fs`.
+- `tools/rootfs/toucharium/` — Reproducible Ubuntu Touch `24.04-2.x` ARM64 rootfs builder (`build-rootfs.sh`), persistent branding script (`apply-branding.sh`), GPL-2.0-or-later Mir/Mesa GBM shim (`gpu-compat/mir_gpu_compat.c`), QEMU ARM64 kernel builder (`prepare-qemu-kernel.sh`), automated boot harness (`test-qemu-boot.py`), and static iOS/ABI validator (`validate-ios-project.py`).
+- `Branding/` — Official **Horizon** master SVG (`Lomirium-Horizon.svg`), Dark/OLED, Monochrome, Transparent, Small variants, opaque `Lomirium-AppIcon-1024.png`, and `Branding-Preview.png`.
 
 ---
 
-## 3. Building the ARM64 Ubuntu Touch RootFS Locally on Linux
+## 2. Building the ARM64 Ubuntu Touch RootFS (Linux Host or CI)
 
 ### Prerequisites (Ubuntu 24.04 x86_64 or arm64)
-
 ```bash
 sudo apt-get update
 sudo apt-get install -y \
-  qemu-user-static binfmt-support qemu-system-arm qemu-efi-aarch64 \
-  erofs-utils zstd e2fsprogs cpio rsync curl ca-certificates \
-  python3 python3-pil python3-requests jq imagemagick
+  curl zstd erofs-utils qemu-user-static binfmt-support \
+  gcc gcc-aarch64-linux-gnu libc6-dev-arm64-cross \
+  librsvg2-bin libglib2.0-bin dconf-cli python3 python3-pil rsync
 ```
 
-### Build RootFS
-
+### Full Build (from scratch)
 ```bash
 bash tools/rootfs/toucharium/build-rootfs.sh
 ```
 
-Works both as `root` (native chroot) and unprivileged via Linux user namespaces (`unshare -Urm`) + `fakeroot-tcp` + `finalize-tar.py`.
+### Incremental Resume Modes (reusing cached 1,108 configured ARM64 packages)
+```bash
+# Resume package configuration without re-downloading or re-unpacking:
+RESUME_STAGE4D=1 bash tools/rootfs/toucharium/build-rootfs.sh
+
+# Re-apply overlay, apply-branding.sh, and repackage .tar.zst + .erofs (~70s):
+INSTALL_CLICKS=0 RESUME_FROM_STEP5=1 bash tools/rootfs/toucharium/build-rootfs.sh
+
+# Re-apply persistent Lomirium OS branding standalone to an existing rootfs tree:
+bash tools/rootfs/toucharium/apply-branding.sh --root .build/toucharium-rootfs/work/rootfs
+```
 
 Outputs in `.build/toucharium-rootfs/`:
-- `Toucharium-RootFS-arm64.tar.zst`
-- `Toucharium-RootFS-arm64.erofs`
-- `SHA256SUMS.rootfs`
-- `installed-packages.tsv`
+- `Lomirium-RootFS-arm64.tar.zst` (zstd level 10 archive)
+- `Lomirium-RootFS-arm64.erofs` (read-only EROFS `lz4hc,9`, verified with `fsck.erofs`)
+- `SHA256SUMS.rootfs` and `installed-packages.tsv` (1,108 packages)
 
-### Run Static Validation & Tooling Tests on Linux
+---
 
-```bash
-python3 tools/rootfs/toucharium/validate-ios-project.py
-python3 -m unittest tests/tooling/rootfs/test_boot_ramdisk_persist.py -v
-python3 -m unittest tests/tooling/kernarium/test_automation_payload.py -v
-```
+## 3. Running ARM64 Boot Validation in QEMU (Linux)
 
-### Run Live QEMU ARM64 Boot Tests
+> Note: QEMU ARM64 validates the Linux guest userspace, EROFS + persistent ext4 overlay, `systemd`, `D-Bus`, `LightDM`, `Mir`, `Lomiri`, and branding. It does **not** replace Kernarium or physical iPhone hardware validation.
 
 ```bash
+# 1. Build ARM64 test kernel + compact 3.6 MiB initrd embedding boot-ramdisk/init
 bash tools/rootfs/toucharium/prepare-qemu-kernel.sh
+
+# 2. Boot Lomirium-RootFS-arm64.erofs + persistent ext4 userdata + QMP screenshots
 python3 tools/rootfs/toucharium/test-qemu-boot.py \
-  --erofs .build/toucharium-rootfs/Toucharium-RootFS-arm64.erofs \
+  --erofs .build/toucharium-rootfs/Lomirium-RootFS-arm64.erofs \
   --kernel-dir .build/qemu-boot \
+  --userdata .build/qemu-boot/userdata.ext4 \
   --screenshots-dir Screenshots \
-  --report-json .build/qemu-boot-report.json
+  --report-json .build/qemu-boot/boot-report.json
 ```
 
 ---
 
-## 4. Building the iOS App Locally on macOS
+## 4. Building the iOS Application & IPA (macOS with Xcode 26+ or GitHub Actions)
 
-### Prerequisites
-- Apple silicon Mac running macOS 26/27+ with Xcode 26/27+
-- Homebrew tools: `cmake`, `ninja`, `meson`, `pkg-config`, `nasm`, `zstd`
+### Local macOS Build
+1. Build Kernarium dependencies, mainline Linux 6.18 UML kernel artifact, and boot ramdisk per [`Kernarium/README.md`](Kernarium/README.md) and package frameworks:
+   ```bash
+   Kernarium/scripts/package-ios-frameworks.sh
+   ```
+2. Copy [`Lomirium/Config/Developer.local.xcconfig.example`](Lomirium/Config/Developer.local.xcconfig.example) to `Lomirium/Config/Developer.local.xcconfig` (gitignored) and set your own `DEVELOPMENT_TEAM` if signing locally.
+3. Run `LomiriumCore` unit tests:
+   ```bash
+   swift test --package-path Lomirium/LomiriumCore
+   ```
+4. Build for iOS Simulator:
+   ```bash
+   xcodebuild build \
+     -project Lomirium/Lomirium.xcodeproj \
+     -scheme Lomirium \
+     -destination 'platform=iOS Simulator,name=iPhone 16'
+   ```
+5. Build unsigned sideload IPA (no Apple credentials required):
+   ```bash
+   xcodebuild archive \
+     -project Lomirium/Lomirium.xcodeproj \
+     -scheme Lomirium \
+     -configuration Release \
+     -destination 'generic/platform=iOS' \
+     -archivePath .build/Lomirium.xcarchive \
+     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+   mkdir -p .build/ipa/Payload
+   cp -R .build/Lomirium.xcarchive/Products/Applications/Lomirium.app .build/ipa/Payload/
+   (cd .build/ipa && zip -qry ../Lomirium-0.1.0-alpha-unsigned.ipa Payload)
+   ```
+   Unsigned IPAs are **not directly installable** until signed with AltStore, SideStore, Sideloadly, or your own Apple Developer certificate.
 
-### Steps
-
-```bash
-# 1. Run SwiftPM unit tests
-swift test --package-path GuestHost/Core
-swift test --package-path Toucharium/TouchariumCore
-
-# 2. Prepare & build Kernarium iOS runtime dependencies
-./dependencies/prepare.sh
-./dependencies/build.sh --platform ios-device
-./dependencies/build.sh --platform ios-simulator
-./dependencies/build-ios-network.sh --sdk iphoneos
-./dependencies/build-ios-network.sh --sdk iphonesimulator
-./dependencies/build-apple-gpu.sh --sdk iphoneos
-./dependencies/build-apple-gpu.sh --sdk iphonesimulator
-
-# 3. Build Kernarium Linux runtime & package XCFrameworks
-cmake --preset kernarium-ios-device && cmake --build --preset kernarium-ios-device
-cmake --preset kernarium-ios-simulator && cmake --build --preset kernarium-ios-simulator
-./Kernarium/scripts/package-ios-frameworks.sh --sdk device --sdk simulator
-
-# 4. Build & test for iOS Simulator
-xcodebuild build-for-testing \
-  -project Toucharium/Toucharium.xcodeproj \
-  -scheme Toucharium \
-  -configuration Debug \
-  -destination "generic/platform=iOS Simulator" \
-  EXCLUDED_ARCHS=x86_64 CODE_SIGNING_ALLOWED=NO
-
-# 5. Build unsigned IPA for sideloading (or omit CODE_SIGNING_ALLOWED=NO with your local team)
-xcodebuild build \
-  -project Toucharium/Toucharium.xcodeproj \
-  -scheme Toucharium \
-  -configuration Release \
-  -sdk iphoneos \
-  -destination "generic/platform=iOS" \
-  -derivedDataPath .build/xcode-derived-ios \
-  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
-
-mkdir -p .build/ipa/Payload
-cp -R .build/xcode-derived-ios/Build/Products/Release-iphoneos/Toucharium.app .build/ipa/Payload/
-(cd .build/ipa && zip -qry ../Toucharium-0.1.0-alpha.ipa Payload)
-```
-
----
-
-## 5. Sideloading on iPhone (AltStore / SideStore)
-
-1. Install **SideStore** or **AltStore** on your iPhone (iOS 26.0+, recommended iPhone 16 / iOS 27.3). No jailbreak and no LiveContainer required.
-2. Add the Toucharium source URL (`sideload/toucharium-source.json`) or import `Toucharium-0.1.0-alpha.ipa` directly.
-3. Open **Toucharium** — the 7-step Setup Wizard downloads (or imports from iOS Files) the verified `Toucharium-RootFS-arm64.erofs` image and configures persistent `userdata.ext4` storage automatically.
-4. *(Optional JIT)*: Install **StikDebug** and tap **Enable JIT via StikDebug** on Toucharium's Home screen or in **Settings → JIT**. Toucharium works out of the box without JIT via Kernarium's threaded gadget interpreter.
+### GitHub Actions CI
+- [`.github/workflows/build-rootfs.yml`](.github/workflows/build-rootfs.yml) — Builds and checksums `Lomirium-RootFS-arm64.{tar.zst,erofs}` on `ubuntu-24.04`.
+- [`.github/workflows/build-ios.yml`](.github/workflows/build-ios.yml) — Runs `LomiriumCore` tests, validates project/ABI, builds Simulator + ARM64 archive, and produces signed IPA (when `APPLE_*` secrets exist) or unsigned IPA otherwise.
+- [`.github/workflows/release.yml`](.github/workflows/release.yml) — Packages `Lomirium-Source.zip`, `SHA256SUMS`, manifest, and release assets.

@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Optional Lomirium Linux 6.18 UML kernel configuration fragment for AppArmor.
+#
+# Upstream kernel/mainline-6.18/config/mainline.fragment enables Smack
+# (CONFIG_SECURITY_SMACK=y) with:
+#   CONFIG_LSM="landlock,lockdown,yama,loadpin,safesetid,smack,ipe,bpf"
+#
+# Ubuntu Touch Click packages declare AppArmor confinement profiles via
+# click-apparmor. In Linux 6.18, full AppArmor mediation requires enabling
+# CONFIG_SECURITY_APPARMOR=y and including "apparmor" in CONFIG_LSM.
+# Note that Smack and AppArmor cannot both own exclusive security blobs in
+# every configuration; applying this fragment after mainline.fragment selects
+# AppArmor instead of Smack for Lomirium-specific UML kernel builds while
+# leaving upstream mainline.fragment unmodified.
+#
+# When running against the unmodified upstream KRuntime_6_18_4K.framework
+# (which has Landlock, Yama, Lockdown, Smack, BPF, and seccomp built in,
+# without AppArmor), Lomirium keeps all enabled kernel security mechanisms
+# active and runs Ubuntu Touch userspace cleanly without disabling LSMs.
+
+# CONFIG_SECURITY_SMACK is not set
+CONFIG_SECURITY_APPARMOR=y
+CONFIG_SECURITY_APPARMOR_HASH=y
+CONFIG_SECURITY_APPARMOR_HASH_DEFAULT=y
+CONFIG_DEFAULT_SECURITY_APPARMOR=y
+CONFIG_LSM="landlock,lockdown,yama,loadpin,safesetid,apparmor,ipe,bpf"

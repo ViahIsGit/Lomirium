@@ -7,13 +7,13 @@ on:
     paths:
       - "tools/rootfs/toucharium/**"
       - "tools/rootfs/boot-ramdisk/**"
-      - "Toucharium/**"
+      - "Lomirium/**"
       - ".github/workflows/build-rootfs.yml"
   pull_request:
     paths:
       - "tools/rootfs/toucharium/**"
       - "tools/rootfs/boot-ramdisk/**"
-      - "Toucharium/**"
+      - "Lomirium/**"
   workflow_dispatch:
     inputs:
       install_clicks:
@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - name: Checkout Toucharium
+      - name: Checkout Lomirium
         uses: actions/checkout@v4
 
       - name: Validate iOS project C-ABI symbols and manifests
@@ -57,7 +57,7 @@ jobs:
         run: |
           bash tools/rootfs/toucharium/prepare-qemu-kernel.sh
           python3 tools/rootfs/toucharium/test-qemu-boot.py \
-            --erofs .build/toucharium-rootfs/Toucharium-RootFS-arm64.erofs \
+            --erofs .build/toucharium-rootfs/Lomirium-RootFS-arm64.erofs \
             --kernel-dir .build/qemu-boot \
             --screenshots-dir .build/qemu-screenshots \
             --report-json .build/qemu-boot-report.json
@@ -67,8 +67,8 @@ jobs:
         with:
           name: toucharium-rootfs-arm64
           path: |
-            .build/toucharium-rootfs/Toucharium-RootFS-arm64.tar.zst
-            .build/toucharium-rootfs/Toucharium-RootFS-arm64.erofs
+            .build/toucharium-rootfs/Lomirium-RootFS-arm64.tar.zst
+            .build/toucharium-rootfs/Lomirium-RootFS-arm64.erofs
             .build/toucharium-rootfs/SHA256SUMS.rootfs
             .build/toucharium-rootfs/installed-packages.tsv
             .build/qemu-boot-report.json

@@ -204,8 +204,14 @@ mount_overlay_root()
 		;;
 	ext4-persist)
 		wait_for_device "$upper_device"
+		has_ext4=0
 		case "$(blkid "$upper_device" 2>/dev/null)" in
-		*TYPE=\"ext4\"*)
+		*TYPE=\"ext4\"*) has_ext4=1 ;;
+		esac
+		if [ "$has_ext4" = 0 ] && dumpe2fs -h "$upper_device" 2>/dev/null | grep -qi "0xEF53"; then
+			has_ext4=1
+		fi
+		if [ "$has_ext4" = 1 ]; then
 			echo "UML_BOOT_PERSIST_CHECK:$upper_device"
 			e2fsck -p "$upper_device"
 			fsck_status=$?
@@ -215,14 +221,12 @@ mount_overlay_root()
 					echo "UML_BOOT_PERSIST_WARN:e2fsck-status=$?:$upper_device"
 			fi
 			[ "$grow" = 0 ] || grow_ext4_device "$upper_device" "${upper_device##*/}"
-			;;
-		*)
+		else
 			echo "UML_BOOT_PERSIST_FORMAT:$upper_device"
-			mkfs.ext4 -F -q -m 0 -L toucharium-data \
+			mkfs.ext4 -F -q -m 0 -L lomirium-data \
 				-E nodiscard,lazy_itable_init=1,lazy_journal_init=1 \
 				"$upper_device" || fail "cannot format $upper_device"
-			;;
-		esac
+		fi
 		mount -t ext4 -o noatime "$upper_device" /state || \
 			fail "cannot mount persistent $upper_device"
 		;;

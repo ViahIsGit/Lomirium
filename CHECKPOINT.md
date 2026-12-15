@@ -1,100 +1,64 @@
 # Lomirium 0.1.0 Alpha (Horizon) — Session Recovery Checkpoint
 
-Generated: 2026-12-15T04:39:00Z (P0 Recovery Snapshot — prior to Toucharium -> Lomirium migration & upstream patch integration)
+Generated: 2026-12-15T06:25:00Z (Pre-Graphics-Fix Incremental Checkpoint)
 Workspace: `/home/antigravity/Toucharium` (branch `toucharium/horizon-0.1.0-alpha`, upstream Kernarium base `66be6aed2249be376ee43760ae4b54e72cc95b9e`)
 
 ---
 
-## 1. Estado Encontrado na Recuperação (P0)
+## 1. Estado Real dos Componentes
 
-- **Processos ativos**: Nenhum processo residual (`qemu`, `dpkg`, `mkfs`, `zstd`, `apt`) ativo.
-- **Espaço em disco**: 79 GiB livres em `/home/antigravity` (`15G` usados de `98G`).
-- **Branch Git atual**: `toucharium/horizon-0.1.0-alpha` baseada em `upstream/main` (`66be6aed2` — `imxieyi/Kernarium`).
-  - Upstream `imxieyi/Kernarium` `main` remoto atual: `7c5d3382c3bdda81eb94c5da0f95de3b5493b41e`.
-  - Referência upstream `kobewang126/Kernarium` `release` (tag `v3.0`): `c86faa29ce00dda0aa63b7010b2c725fff12a32d` (verificada disponível).
-- **Alterações não commitadas preservadas neste checkpoint**:
-  - Modificados: `.gitignore`, `Kernarium/Runtime/KernariumRuntime.h`, `Kernarium/Runtime/KernariumRuntime.mm`, `README.md`, `tests/unit/kernarium/display_edges_tests.cpp`, `tests/unit/kernarium/loader_memory_pressure_tests.mm`, `tools/rootfs/boot-ramdisk/README.md`, `tools/rootfs/boot-ramdisk/init`.
-  - Novos: `.github/`, `BUILD.md`, `CHANGELOG.md`, `COMPATIBILITY.md`, `PORTING.md`, `Toucharium/`, `kernel/mainline-6.18/config/toucharium-apparmor.fragment`, `manifests/rootfs-manifest.json`, `sideload/toucharium-source.json`, `sideload/toucharium.png`, `tests/tooling/rootfs/test_boot_ramdisk_persist.py`, `tools/rootfs/toucharium/`.
-
----
-
-## 2. Artefatos Gerados e Verificados (Integridade SHA-256)
-
-Todos os artefatos abaixo foram verificados com `sha256sum -c` e `stat` em 2026-12-15:
-
-| Artefato | Caminho Local | Tamanho (bytes) | SHA-256 | Status |
-|---|---|---|---|---|
-| RootFS TAR.ZST | `.build/toucharium-rootfs/Toucharium-RootFS-arm64.tar.zst` | `614754455` (587 MiB) | `560b7b658ae1bd2f517b3aae03225bd7f45bf7819a7095727214fd3dfdd96687` | **OK (`sha256sum -c`)** |
-| RootFS EROFS (`lz4hc,9`) | `.build/toucharium-rootfs/Toucharium-RootFS-arm64.erofs` | `1045823488` (998 MiB) | `701acac3658a09e8a0a8e14575a5a6c73dc65632d253232942632d7e860e1572` | **OK (`sha256sum -c` + `fsck.erofs`)** |
-| Manifesto de pacotes | `.build/toucharium-rootfs/installed-packages.tsv` | `58 KiB` | — | **1.108 pacotes ARM64 (`install ok installed`)** |
-| Manifesto RootFS | `manifests/rootfs-manifest.json` | JSON v1 | Refere-se aos hashes acima | **Criado (aguarda migração para Lomirium)** |
-| Kernel ARM64 QEMU | `.build/qemu-boot/Image` | `57 MiB` | — | **Pronto (`linux-image-6.8.0-155-generic`)** |
-| Initrd QEMU | `.build/qemu-boot/initrd.cpio.gz` | `141 MiB` | — | **Requer `modules.dep` para `.ko` descomprimidos** |
-| Wallpaper OLED 3200×3200 | `tools/rootfs/toucharium/branding/toucharium-horizon-oled.png` | `934 KiB` | — | **Pronto e validado visualmente** |
-
-### Caches Preservados (NÃO apagar / NÃO baixar novamente)
-- **APT ARM64 `.deb`s**: `.build/toucharium-rootfs/cache/apt-archives/` (**1.043 pacotes**).
-- **RootFS descompactado e configurado**: `.build/toucharium-rootfs/work/rootfs/` (**1.108 pacotes 100% configurados**).
-- **Apps OpenStore Click (9 pacotes preservados)**: `.build/toucharium-rootfs/cache/clicks/` (`calculator`, `calendar`, `clock`, `filemanager`, `gallery`, `music`, `openstore`, `terminal`, `weather`).
-- **Kernel `.deb`s QEMU**: `.build/qemu-boot/debs/` (`linux-image`, `linux-modules`, `linux-modules-extra`, `busybox-static`).
-- **Logs QEMU**: `.build/qemu-boot/qemu-boot1-serial.log`, `.build/qemu-boot/boot-report.json`.
-- **Screenshots existentes**: `Screenshots/` vazio (ainda não houve captura gráfica bem-sucedida).
+### Concluído e Verificado (Linux x86_64 host + QEMU ARM64 TCG)
+- **P0 (Preservação)**: Baseline commitado em `380aaf005`; 1.043 pacotes APT `.deb` preservados em `.build/toucharium-rootfs/cache/apt-archives/`; 9 apps OpenStore `.click` preservados em `.build/toucharium-rootfs/cache/clicks/`.
+- **P1 (Upstream GPL-2.0-or-later)**: `kobewang126/Kernarium` `release` (`c86faa29ce00dda0aa63b7010b2c725fff12a32d`) analisado e documentado em `UPSTREAM.md`. Verificado match byte-a-byte da ABI Mesa 24.0.9 (`libgbm.so.1.0.0`, `libEGL_mesa.so.0.0.0`).
+- **P3 (Identidade Lomirium + SVG Horizon)**:
+  - SVG mestre oficial salvo em `Branding/Lomirium-Horizon.svg` + 6 variantes + prancha `Branding/Branding-Preview.png` + `Branding/Lomirium-AppIcon-1024.png` (RGB opaco 1024×1024), todos validados visualmente.
+  - App SwiftUI migrado para `Lomirium/` (`space.dksocial.lomirium`, `Lomirium.xcodeproj`, `LomiriumCore`, `Horizon.icon`, `AppIcon.appiconset`, workflows `.github/workflows/*.yml`, `Distribution/lomirium-source.json`, `manifests/rootfs-manifest.json`).
+  - Validação estática iOS (`validate-ios-project.py`): OK; testes unitários `boot-ramdisk/init` (`test_boot_ramdisk_persist.py`): 5/5 OK; contrato C++20 `KernariumRuntime.h` (API 58): PASS.
+- **RootFS ARM64 Lomirium OS 0.1.0 Alpha (1.108 pacotes Ubuntu Touch 24.04-2.x)**:
+  - `.build/toucharium-rootfs/Lomirium-RootFS-arm64.tar.zst`: `614868966` bytes — SHA-256 `dd463496f756ae0f3b6ab6d924c7f84a50aa828385b5c1bba2e723027c729f39`
+  - `.build/toucharium-rootfs/Lomirium-RootFS-arm64.erofs`: `1045880832` bytes (`lz4hc,9`, 57.487 inodes, `fsck.erofs` OK) — SHA-256 `c358ca9677ae99f64b7486e84b5b0f412866dd0b057a3554a73ea42c1bcf1f59`
+- **QEMU ARM64 Boot 1 (`.build/qemu-boot/qemu-boot1-serial.log`) — Verificado via Serial**:
+  - Kernel ARM64 `6.8.0-155-generic`, EROFS `/dev/vda` + OverlayFS ext4 persistente `/dev/vdb` (`UML_BOOT_PERSIST_FORMAT` no boot 1 e `UML_BOOT_PERSIST_CHECK` com `e2fsck` no boot 2, sem reformatar).
+  - `systemd 255.4`, `D-Bus`, `udev`, `polkitd`, `upower`, `repowerd`, `NetworkManager` (`enp0s6 10.0.2.15/24`), `PulseAudio`, `accounts-daemon`, `lomirium-locale.service`, `toucharium-agent.sock`.
+  - `LightDM 1.30.0` ativo, autenticou `phablet` (UID 32011) na sessão `c1` (`seat0`).
+  - `lomiri-system-compositor` (Mir 1.8.2) abriu `/dev/dri/card0` (`virtio-gpu`), detectou `Output 1: Virtual connected, used`, modo `540x960`, inicializou `EGL 1.5 Mesa Project` + `llvmpipe` (OpenGL ES 3.2 Mesa 24.0.9) e abriu `/run/mir_socket`.
+  - Branding persistente verificado ao vivo (`hostname=lomirium`, `PRETTY_NAME="Lomirium OS 0.1.0 Alpha (Horizon)"`, GSettings dark/OLED/`#8B5CF6`, herança para novo usuário `brandtest` e override de wallpaper pelo usuário preservando compatibilidade APT `ID=ubuntu`/`noble`).
 
 ---
 
-## 3. Últimos Erros Encontrados e Correções Realizadas
+## 2. Bloqueio Crítico Atual — Falha na Saída Gráfica QEMU
 
-1. **Unprivileged `chown` -> `EINVAL`**: Resolvido com `tools/rootfs/toucharium/fakechown.c` compilado para x86_64 e aarch64 (`libfakechown.so`, removido antes do empacotamento; UIDs/GIDs/SUID restaurados por `finalize-tar.py --unprivileged`).
-2. **`rsync -a` sobrescrevendo symlink `/lib -> usr/lib`**: Resolvido movendo `overlay/lib/netplan` para `overlay/usr/lib/netplan` e usando `rsync -aK`.
-3. **`mkfs.erofs 1.7.1` sem suporte a `zstd`**: Alterado para `-zlz4hc,9` (compatível com Linux 6.8 e 6.18).
-4. **Apps Click (`PermissionError` em `os.setgroups()` dentro de userns)**: Adiados conforme instrução; todos os 9 `.click` preservados em cache.
-5. **QEMU Boot Tentativa 1 (`devtmpfs: Device or resource busy`)**: Kernel Ubuntu tem `CONFIG_DEVTMPFS_MOUNT=y`. Corrigido em `tools/rootfs/boot-ramdisk/init` verificando `/proc/mounts` antes de montar `/dev`, `/proc`, `/sys`.
-6. **QEMU Boot Tentativa 2 (`mount /dev/vda on /lower failed: No such device`)**: Módulos Ubuntu 24.04 são `.ko.zst` e BusyBox `modprobe` só carrega `.ko` (não `.ko.zst`). Módulos essenciais já foram descomprimidos em `.build/qemu-boot/initrd/lib/modules/6.8.0-155-generic/`, mas o comando interrompido pela cota falhou ao procurar `modules.dep` porque o host não possui `/usr/sbin/depmod` (BusyBox no initrd ou script Python de dependências/carregamento `insmod` resolve imediatamente).
+- **Sintoma confirmado**: QMP `screendump` capturou imagem `540x960` exibindo exclusivamente o texto placeholder do QEMU: **`"Display output is not active."`** — ou seja, **o teste gráfico NÃO passou**.
+- **Evidências já coletadas antes da sessão interativa**:
+  1. `/usr/share/glvnd/egl_vendor.d/` contém `10_libhybris.json` com prioridade maior que `50_mesa.json`, fazendo `eglinfo` (e possivelmente clientes EGL/Qt) falhar em `libhybris` (`cannot allocate memory in static TLS block` / `dlopen failed: library "libEGL.so" not found`).
+  2. `liblomirium-mir-gpu.so` foi pré-carregado incondicionalmente nas units `lomiri-*.service.d/99-lomirium-gpu.conf`, embora no upstream `kobewang126/Kernarium` (`setup.py`) ele seja destinado ao caminho `native_gpu=True` (hardware Virgl/KosmicKrisp), não necessariamente ao fallback `llvmpipe` / QEMU 2D KMS.
+  3. `/usr/libexec/lomiri-systemd-wrapper` faz `unset LIBGL_ALWAYS_SOFTWARE` e comenta `# Lomiri cannot work with software rendering`, enquanto `toucharium-device-init` grava `MESA_LOADER_DRIVER_OVERRIDE=kms_swrast` + `LIBGL_ALWAYS_SOFTWARE=1`.
+  4. `lomiri` (o shell do usuário `phablet`) NÃO apareceu no `ps` no Boot 1 (apenas `lomiri-system-compositor` e `lomiri-system-compositor-spinner`); `/home/phablet/.xsession-errors` e o journal da unit `lomiri-full-greeter.service` ainda não foram inspecionados ao vivo.
+  5. `getty@tty1.service` não estava mascarado (potencial conflito com `--vt 1` do `lomiri-system-compositor`).
+  6. `test-qemu-boot.py` fazia `if "lomiri" in ps_gfx.lower()` (falsamente casando `lomiri-system-compositor`) e não rejeitava screenshots com placeholder `"Display output is not active."` ou quase-pretas.
 
 ---
 
-## 4. Comandos de Retomada Rápida
+## 3. Plano Imediato (Sessão Interativa Única no QEMU — Sem Reboots Cegos)
+
+1. Manter **uma única instância QEMU ARM64** rodando com `.build/qemu-boot/userdata.ext4` (já populado), serial socket + QMP socket + `-device virtio-gpu-pci,id=gpu0,xres=540,yres=960`.
+2. Coletar diagnóstico completo ao vivo: `/dev/dri`, `/sys/class/drm`, `lsmod`, `dmesg`, conectores/KMS DRM (`modetest` ou ioctl DRM), `eglinfo` (com e sem `50_mesa.json`), `systemctl status lightdm`, `systemctl --failed`, `journalctl -b -u lightdm`, `loginctl seat-status seat0`, `/home/phablet/.xsession-errors`, `systemctl --user status lomiri-full-greeter.service`, logs completos do Mir e Lomiri, e teste QMP `screendump` com `device`/`head` explícitos.
+3. Validar em camadas isoladas (uma variável por vez):
+   - Camada 1: Saída DRM/KMS direta (ativar scanout no `virtio-gpu-pci` e confirmar pixels reais no QMP `screendump`).
+   - Camada 2: EGL/GBM + Mesa `llvmpipe` (testando `EGL_VENDOR_LIBRARY_FILENAMES` / `10_libhybris.json`).
+   - Camada 3: `lomiri-system-compositor` (Mir) com e sem `MIR_MESA_KMS_DISABLE_MODESET_PROBE` / `MESA_LOADER_DRIVER_OVERRIDE`.
+   - Camada 4: `lomiri` (`lomiri-full-greeter` / `lomiri-full-shell`) com e sem `liblomirium-mir-gpu.so`, até renderizar a interface real do Lomirium OS e responder a toque!
+4. Aplicar correção mínima e limpa no rootfs (sem reconstruir os 1.108 pacotes; `INSTALL_CLICKS=0 RESUME_FROM_STEP5=1`), endurecer `test-qemu-boot.py` para rejeitar telas pretas/placeholders, preservar AppArmor na imagem final, atualizar docs/hashes e montar o release.
+
+---
+
+## 4. Comandos de Retomada
 
 ```bash
 # Reempacotar rootfs sem baixar nem reconfigurar os 1.108 pacotes:
 INSTALL_CLICKS=0 RESUME_FROM_STEP5=1 bash tools/rootfs/toucharium/build-rootfs.sh
 
-# Validar sintaxe/contrato do projeto iOS SwiftUI e runtime C++:
+# Validar projeto iOS SwiftUI e testes unitários de ramdisk:
 python3 tools/rootfs/toucharium/validate-ios-project.py
 python3 -m unittest tests/tooling/rootfs/test_boot_ramdisk_persist.py -v
-
-# Executar boot ARM64 no QEMU (após gerar modules.dep / ordem insmod no initrd):
-python3 tools/rootfs/toucharium/test-qemu-boot.py \
-    --erofs .build/toucharium-rootfs/Toucharium-RootFS-arm64.erofs \
-    --kernel-dir .build/qemu-boot \
-    --screenshots-dir Screenshots \
-    --report-json .build/qemu-boot/boot-report.json
 ```
-
----
-
-## 5. Estado Real de Cada Componente
-
-- **Confirmado (Linux host)**:
-  - Build do rootfs ARM64 Ubuntu Touch 24.04-2.x (1.108 pacotes configurados), EROFS `lz4hc,9` (`fsck.erofs` OK) e `.tar.zst` (SHA-256 OK).
-  - Contrato C/C++ `KernariumRuntime.h` (`KERNARIUM_RUNTIME_API_VERSION = 58U`, `g++ -std=c++20 -fsyntax-only` OK).
-  - Testes unitários de `boot-ramdisk/init` (`test_boot_ramdisk_persist.py`: 5/5 OK) e validação estática do projeto iOS (`validate-ios-project.py`: OK).
-  - Kernel ARM64 6.8.0-155 inicia no QEMU `virt` e detecta `vda` (EROFS 997 MiB) e `vdb` (ext4 2 GiB).
-- **Ainda NÃO verificado**:
-  - Montagem EROFS + `switch_root` + `systemd` + `D-Bus` + `LightDM` + `Mir` + `Lomiri` ao vivo no QEMU.
-  - Captura de screenshots reais do Lomiri/branding.
-  - Integração seletiva dos drivers/patches open-source de `kobewang126/Kernarium` (`release`).
-  - Migração completa para **Lomirium** (`space.dksocial.lomirium`, SVG mestre **Horizon**, hostname `lomirium`).
-  - Compilação Xcode / iOS Simulator / IPA (requer runner macOS com Xcode — indisponível neste host Linux x86_64).
-  - Execução no runtime Kernarium em iPhone 16 / iOS 27.3 físico (pendente de dispositivo físico).
-
----
-
-## 6. Próximas Etapas (Ordem Obrigatória)
-
-1. **P0 (agora)**: Commit incremental do estado recuperado no Git local.
-2. **P1**: Inspecionar `kobewang126/Kernarium` (`release` / `v3.0`) e `toucharium-site/image-guide.html`, verificar licenças, documentar em `UPSTREAM.md` e integrar seletivamente patches compatíveis de boot/gráficos/input/Mir/Lomiri.
-3. **P2**: Corrigir carregamento de módulos `.ko` no initrd QEMU e validar boot completo (kernel → EROFS → OverlayFS ext4 persistente → `systemd` → `D-Bus` → `LightDM` → `Mir` → `Lomiri` + screenshots reais QMP + persistência pós-reboot).
-4. **P3**: Migrar identidade completa para **Lomirium** (`space.dksocial.lomirium`, `Lomirium OS`, hostname `lomirium`), integrar SVG mestre oficial **Horizon** + todas as variantes + prancha PNG, atualizar branding persistente e reempacotar EROFS/TAR.ZST + manifesto com novos hashes.
-5. **P4**: Validar projeto SwiftUI/Xcode, runtime Kernarium e testes unitários/integração; preparar workflows GitHub Actions para macOS/Xcode e Linux.
-6. **P5**: Organizar distribuição final (`README.md` EN + PT-BR, `TEST-REPORT.md`, `UPSTREAM.md`, `CHECKPOINT.md`, `Branding/`, `Screenshots/`, `Logs/`, `Distribution/`, `Lomirium-Source.zip`, `SHA256SUMS`).
