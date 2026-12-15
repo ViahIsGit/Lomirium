@@ -203,9 +203,13 @@ final class RootFSDownloadManager: NSObject {
                 let destination = storageCopy.imagesDirectory.appendingPathComponent(targetName)
                 let fm = FileManager.default
                 if fm.fileExists(atPath: destination.path) {
+                    try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: destination.path)
                     _ = try fm.replaceItemAt(destination, withItemAt: stagedURL)
                 } else {
                     try fm.moveItem(at: stagedURL, to: destination)
+                }
+                if detected == .ext4 {
+                    try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: destination.path)
                 }
                 let attrs = try fm.attributesOfItem(atPath: destination.path)
                 let size = (attrs[.size] as? NSNumber)?.int64Value ?? release.sizeBytes
@@ -295,6 +299,16 @@ extension RootFSDownloadManager: URLSessionDownloadDelegate {
         downloadTask: URLSessionDownloadTask,
         didFinishDownloadingTo location: URL
     ) {
+        if let http = downloadTask.response as? HTTPURLResponse,
+           !(200...299).contains(http.statusCode) {
+            let statusCode = http.statusCode
+            Task { @MainActor [weak self] in
+                self?.failInstall(
+                    "Download failed with HTTP \(statusCode). If the rootfs is not uploaded to this release yet, import Lomirium-RootFS-arm64.erofs locally from Files."
+                )
+            }
+            return
+        }
         // Move immediately out of URLSession's ephemeral temp location before returning.
         let staged = storage.stagedDownloadURL
         let fm = FileManager.default

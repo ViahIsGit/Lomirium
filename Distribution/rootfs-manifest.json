@@ -40,7 +40,7 @@
         "accentColor": "#8B5CF6",
         "defaultWallpaper": "/usr/share/backgrounds/lomirium-horizon-oled.png"
       },
-      "notes": "Experimental Alpha build of Lomirium OS 0.1.0 Alpha (Horizon) based on Ubuntu 24.04.5 LTS + UBports Ubuntu Touch 24.04-2.x (1,108 ARM64 packages: systemd, D-Bus, Mir, Lomiri, Qt, Maliit, Mesa 24.0.9 + GPL-2.0 Mir GBM compat shim, persistent Lomirium OS OLED Horizon branding). ARM64 boot & services validated via serial; graphical Lomiri rendering is experimental and pending physical iPhone 16 verification."
+      "notes": "Experimental Alpha build of Lomirium OS 0.1.0 Alpha (Horizon) based on Ubuntu 24.04.5 LTS + UBports Ubuntu Touch 24.04-2.x (1,108 ARM64 packages: systemd, D-Bus, Mir, Lomiri, Qt, Maliit, Mesa 24.0.9 + GPL-2.0 Mir GBM compat shim, persistent Lomirium OS OLED Horizon branding). ARM64 boot & services validated via serial; graphical Lomiri rendering is experimental and pending physical iOS device verification."
     }
   ]
 }

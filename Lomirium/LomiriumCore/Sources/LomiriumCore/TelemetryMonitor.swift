@@ -45,6 +45,30 @@ public struct TelemetrySnapshot: Sendable, Equatable {
     public let thermalLevel: ThermalLevel
     public let recommendedScaleFactor: Double
 
+    public init(
+        presentedFPS: Double,
+        offeredFPS: Double,
+        cpuUtilizationPercent: Double,
+        guestMemoryUsedBytes: UInt64,
+        guestMemoryTotalBytes: UInt64,
+        gpuBudgetBytes: UInt64,
+        gpuUsageBytes: UInt64,
+        gpuMemoryRefusals: UInt64,
+        thermalLevel: ThermalLevel,
+        recommendedScaleFactor: Double
+    ) {
+        self.presentedFPS = presentedFPS
+        self.offeredFPS = offeredFPS
+        self.cpuUtilizationPercent = cpuUtilizationPercent
+        self.guestMemoryUsedBytes = guestMemoryUsedBytes
+        self.guestMemoryTotalBytes = guestMemoryTotalBytes
+        self.gpuBudgetBytes = gpuBudgetBytes
+        self.gpuUsageBytes = gpuUsageBytes
+        self.gpuMemoryRefusals = gpuMemoryRefusals
+        self.thermalLevel = thermalLevel
+        self.recommendedScaleFactor = recommendedScaleFactor
+    }
+
     public static let idle = TelemetrySnapshot(
         presentedFPS: 0,
         offeredFPS: 0,

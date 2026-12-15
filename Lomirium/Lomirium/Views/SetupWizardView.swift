@@ -169,13 +169,24 @@ struct SetupWizardView: View {
             Button {
                 showLocalFileImporter = true
             } label: {
-                Label("Import Local ARM64 RootFS (.erofs / .ext4)", systemImage: "folder.badge.plus")
+                if controller.isStorageOperationBusy {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("Importing & Verifying Image...")
+                    }
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
+                } else {
+                    Label("Import Local ARM64 RootFS (.erofs / .ext4)", systemImage: "folder.badge.plus")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                }
             }
             .buttonStyle(.bordered)
             .tint(LomiriumTheme.accentOrange)
+            .disabled(controller.isStorageOperationBusy)
             .accessibilityIdentifier("toucharium.wizard.importButton")
         }
     }
@@ -285,8 +296,7 @@ struct SetupWizardView: View {
 
             Button {
                 downloader.currentStep = .liveSession
-                dismiss()
-                controller.startUbuntuTouch()
+                controller.dismissActiveSheetAndStart(recoveryMode: false)
             } label: {
                 Label("Boot Ubuntu Touch Now", systemImage: "play.fill")
                     .font(.headline)
@@ -306,13 +316,15 @@ struct SetupWizardView: View {
         switch result {
         case .success(let urls):
             guard let url = urls.first else { return }
-            do {
-                controller.configuration.virtualDiskGiB = UInt32(diskSizeGiB)
-                controller.saveConfiguration()
-                try controller.importLocalImage(from: url)
-                downloader.currentStep = .initialBoot
-            } catch {
-                localImportError = error.localizedDescription
+            controller.configuration.virtualDiskGiB = UInt32(diskSizeGiB)
+            controller.saveConfiguration()
+            Task {
+                do {
+                    try await controller.importLocalImageAsync(from: url)
+                    downloader.currentStep = .initialBoot
+                } catch {
+                    localImportError = error.localizedDescription
+                }
             }
         case .failure(let error):
             localImportError = error.localizedDescription

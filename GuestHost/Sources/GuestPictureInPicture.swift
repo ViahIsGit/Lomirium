@@ -10,7 +10,7 @@ import UIKit
 /// Hands the newest frame from the runtime's thread to the main thread and
 /// drops the ones it replaced, so a busy main thread never queues frames or
 /// holds the runtime's buffer pool.
-final class FrameRelay: @unchecked Sendable {
+nonisolated final class FrameRelay: @unchecked Sendable {
     private let lock = NSLock()
     private var latest: CVPixelBuffer?
     private var scheduled = false

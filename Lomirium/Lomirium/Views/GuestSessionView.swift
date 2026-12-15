@@ -36,7 +36,7 @@ struct GuestSessionView: View {
                 hardwareInput: controller.configuration.hardwareKeyboardAndPointerEnabled
                     ? controller.hardwareInput
                     : nil,
-                hardwareFocus: !controller.showSettings && !controller.showDeveloperTools && !controller.showGuestFiles,
+                hardwareFocus: !controller.isAnySheetPresented,
                 viewDidLayout: { metalView, geometry in
                     controller.attachMetalView(metalView, geometry: geometry)
                 }
@@ -45,6 +45,8 @@ struct GuestSessionView: View {
 
             if controller.sessionState == .booting {
                 bootingOverlay
+            } else if case .failed(let message) = controller.sessionState {
+                failedOverlay(message: message)
             }
 
             if controller.showPerformanceHUD && controller.sessionState.isActive {
@@ -57,6 +59,42 @@ struct GuestSessionView: View {
         .statusBarHidden(controller.configuration.fullscreenPreferred && !showControlsBar)
         .persistentSystemOverlays(controller.configuration.fullscreenPreferred && !showControlsBar ? .hidden : .automatic)
         .preferredColorScheme(.dark)
+        .onDisappear {
+            controller.clearDetachedMetalViewIfIdle()
+        }
+        .sheet(
+            item: $controller.activeSessionSheet,
+            onDismiss: { controller.handleSessionSheetDismissed() }
+        ) { sheet in
+            switch sheet {
+            case .setupWizard:
+                SetupWizardView(controller: controller)
+                    .interactiveDismissDisabled(
+                        controller.downloadManager.isDownloading
+                            || controller.downloadManager.isVerifying
+                            || controller.isStorageOperationBusy
+                    )
+            case .settings:
+                SettingsView(controller: controller)
+            case .developerTools:
+                DeveloperToolsView(controller: controller)
+            case .guestFiles:
+                GuestFilesSheet(controller: controller)
+            }
+        }
+        .alert(
+            "Lomirium",
+            isPresented: Binding(
+                get: { controller.showGuestSession && controller.bannerMessage != nil },
+                set: { if !$0 { controller.bannerMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {
+                controller.bannerMessage = nil
+            }
+        } message: {
+            Text(controller.bannerMessage ?? "")
+        }
     }
 
     private var bootingOverlay: some View {
@@ -71,13 +109,46 @@ struct GuestSessionView: View {
                 .font(.caption)
                 .foregroundStyle(LomiriumTheme.textSecondary)
             Button("Open Kernel Console") {
-                controller.showDeveloperTools = true
+                controller.presentSheet(.developerTools)
             }
             .font(.caption.weight(.semibold))
             .buttonStyle(.bordered)
             .tint(LomiriumTheme.accentPurple)
         }
         .padding(20)
+        .touchariumGlassCard(cornerRadius: 22)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func failedOverlay(message: String) -> some View {
+        VStack(spacing: 14) {
+            Image(systemName: "exclamationmark.octagon.fill")
+                .font(.largeTitle)
+                .foregroundStyle(LomiriumTheme.statusRed)
+            Text("Guest Session Stopped")
+                .font(.headline)
+                .foregroundStyle(LomiriumTheme.textPrimary)
+            Text(message)
+                .font(.footnote)
+                .foregroundStyle(LomiriumTheme.textSecondary)
+                .multilineTextAlignment(.center)
+            HStack(spacing: 10) {
+                Button("Kernel Console & Logs") {
+                    controller.presentSheet(.developerTools)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(LomiriumTheme.accentPurple)
+
+                Button("Return to Home") {
+                    controller.showGuestSession = false
+                    controller.clearDetachedMetalViewIfIdle()
+                }
+                .buttonStyle(.bordered)
+            }
+            .font(.caption.weight(.semibold))
+        }
+        .padding(22)
+        .padding(.horizontal, 16)
         .touchariumGlassCard(cornerRadius: 22)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -138,7 +209,7 @@ struct GuestSessionView: View {
                     }
 
                     Button {
-                        controller.showGuestFiles = true
+                        controller.presentSheet(.guestFiles)
                     } label: {
                         Image(systemName: "folder")
                     }
@@ -153,7 +224,7 @@ struct GuestSessionView: View {
                     .accessibilityLabel("Performance HUD")
 
                     Button {
-                        controller.showDeveloperTools = true
+                        controller.presentSheet(.developerTools)
                     } label: {
                         Image(systemName: "terminal")
                     }
@@ -161,7 +232,7 @@ struct GuestSessionView: View {
 
                     Menu {
                         Button("Settings", systemImage: "gearshape") {
-                            controller.showSettings = true
+                            controller.presentSheet(.settings)
                         }
                         Button("Restart Ubuntu Touch", systemImage: "arrow.clockwise") {
                             controller.restartUbuntuTouch()

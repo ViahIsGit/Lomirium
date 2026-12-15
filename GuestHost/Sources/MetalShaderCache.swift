@@ -71,7 +71,8 @@ nonisolated enum MetalShaderCache {
         guard confstr(_CS_DARWIN_USER_CACHE_DIR, &path, length) == length else {
             return nil
         }
-        return URL(fileURLWithPath: String(cString: path), isDirectory: true)
+        let utf8 = path.prefix { $0 != 0 }.map(UInt8.init(bitPattern:))
+        return URL(fileURLWithPath: String(decoding: utf8, as: UTF8.self), isDirectory: true)
     }
 
     /// The size of the cache at `directory`, or nil when there is none. The

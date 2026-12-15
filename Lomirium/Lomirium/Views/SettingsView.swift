@@ -63,11 +63,14 @@ struct SettingsView: View {
                 allowsMultipleSelection: false
             ) { result in
                 if case .success(let urls) = result, let url = urls.first {
-                    do {
-                        try controller.importLocalImage(from: url)
-                        feedbackMessage = "Imported \(url.lastPathComponent) successfully."
-                    } catch {
-                        feedbackMessage = error.localizedDescription
+                    Task {
+                        do {
+                            feedbackMessage = "Importing & verifying \(url.lastPathComponent)..."
+                            try await controller.importLocalImageAsync(from: url)
+                            feedbackMessage = "Imported \(url.lastPathComponent) successfully."
+                        } catch {
+                            feedbackMessage = error.localizedDescription
+                        }
                     }
                 }
             }
@@ -77,12 +80,18 @@ struct SettingsView: View {
                 titleVisibility: .visible
             ) {
                 Button("Reinstall (Keep User Data)") {
-                    try? controller.reinstallSystem(preserveUserData: true)
-                    dismiss()
+                    do {
+                        try controller.reinstallSystem(preserveUserData: true)
+                    } catch {
+                        feedbackMessage = error.localizedDescription
+                    }
                 }
                 Button("Clean Reinstall (Erase User Data)", role: .destructive) {
-                    try? controller.reinstallSystem(preserveUserData: false)
-                    dismiss()
+                    do {
+                        try controller.reinstallSystem(preserveUserData: false)
+                    } catch {
+                        feedbackMessage = error.localizedDescription
+                    }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
@@ -94,7 +103,6 @@ struct SettingsView: View {
                     do {
                         try controller.performFactoryReset(confirmationPhrase: resetPhraseInput)
                         resetPhraseInput = ""
-                        dismiss()
                     } catch {
                         feedbackMessage = error.localizedDescription
                     }
@@ -132,20 +140,22 @@ struct SettingsView: View {
                         .foregroundStyle(LomiriumTheme.accentPurple)
                         .monospacedDigit()
                 }
-                Slider(
-                    value: Binding(
-                        get: { Double(controller.configuration.guestMemoryMiB) },
-                        set: { value in
-                            controller.configuration.preset = .custom
-                            controller.configuration.guestMemoryMiB = controller.hostLimits.clampMemoryMiB(UInt32(value))
-                            controller.saveConfiguration()
-                        }
-                    ),
-                    in: Double(controller.hostLimits.minimumMemoryMiB)...Double(controller.hostLimits.maximumMemoryMiB),
-                    step: Double(controller.hostLimits.memoryStepMiB)
-                )
-                .tint(LomiriumTheme.accentPurple)
-                .disabled(controller.sessionState.isActive)
+                if controller.hostLimits.maximumMemoryMiB > controller.hostLimits.minimumMemoryMiB {
+                    Slider(
+                        value: Binding(
+                            get: { Double(controller.configuration.guestMemoryMiB) },
+                            set: { value in
+                                controller.configuration.preset = .custom
+                                controller.configuration.guestMemoryMiB = controller.hostLimits.clampMemoryMiB(UInt32(value))
+                                controller.saveConfiguration()
+                            }
+                        ),
+                        in: Double(controller.hostLimits.minimumMemoryMiB)...Double(controller.hostLimits.maximumMemoryMiB),
+                        step: Double(controller.hostLimits.memoryStepMiB)
+                    )
+                    .tint(LomiriumTheme.accentPurple)
+                    .disabled(controller.sessionState.isActive)
+                }
                 Text(controller.memoryEntitlementsSummary)
                     .font(.caption2)
                     .foregroundStyle(LomiriumTheme.textSecondary)
@@ -232,6 +242,7 @@ struct SettingsView: View {
     // MARK: - 3. Storage
     private var storageSection: some View {
         let b = controller.storageBreakdown
+        let minDiskGiB = max(controller.configuration.virtualDiskGiB, LomiriumMachineConfiguration.minimumDiskGiB)
         return Section {
             LabeledContent("RootFS Image", value: ByteCountFormatter.string(fromByteCount: b.rootfsBytes, countStyle: .file))
             LabeledContent("Persistent Disk (Used / Max)", value: "\(ByteCountFormatter.string(fromByteCount: b.userDiskAllocatedBytes, countStyle: .file)) / \(ByteCountFormatter.string(fromByteCount: b.userDiskLogicalBytes, countStyle: .file))")
@@ -244,13 +255,19 @@ struct SettingsView: View {
                     Text("\(Int(diskResizeGiB)) GiB")
                         .foregroundStyle(LomiriumTheme.accentPurple)
                 }
-                Slider(
-                    value: $diskResizeGiB,
-                    in: Double(max(controller.configuration.virtualDiskGiB, LomiriumMachineConfiguration.minimumDiskGiB))...Double(LomiriumMachineConfiguration.maximumDiskGiB),
-                    step: 2
-                )
-                .tint(LomiriumTheme.accentPurple)
-                .disabled(controller.sessionState.isActive)
+                if LomiriumMachineConfiguration.maximumDiskGiB > minDiskGiB {
+                    Slider(
+                        value: $diskResizeGiB,
+                        in: Double(minDiskGiB)...Double(LomiriumMachineConfiguration.maximumDiskGiB),
+                        step: 2
+                    )
+                    .tint(LomiriumTheme.accentPurple)
+                    .disabled(controller.sessionState.isActive || controller.isStorageOperationBusy)
+                } else {
+                    Text("Virtual disk is already at the maximum size (\(LomiriumMachineConfiguration.maximumDiskGiB) GiB).")
+                        .font(.caption2)
+                        .foregroundStyle(LomiriumTheme.textSecondary)
+                }
 
                 if UInt32(diskResizeGiB) > controller.configuration.virtualDiskGiB {
                     Button("Apply Resize to \(Int(diskResizeGiB)) GiB") {
@@ -261,19 +278,31 @@ struct SettingsView: View {
                             feedbackMessage = error.localizedDescription
                         }
                     }
-                    .disabled(controller.sessionState.isActive)
+                    .disabled(controller.sessionState.isActive || controller.isStorageOperationBusy)
                 }
             }
 
-            Button("Create Verified Backup") {
-                do {
-                    try controller.createBackup()
-                    feedbackMessage = "Created SHA-256 verified backup of userdata.ext4."
-                } catch {
-                    feedbackMessage = error.localizedDescription
+            Button {
+                Task {
+                    do {
+                        feedbackMessage = "Creating SHA-256 verified backup of userdata.ext4..."
+                        try await controller.createBackupAsync()
+                        feedbackMessage = "Created SHA-256 verified backup of userdata.ext4."
+                    } catch {
+                        feedbackMessage = error.localizedDescription
+                    }
+                }
+            } label: {
+                if controller.isStorageOperationBusy {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("Working on Storage...")
+                    }
+                } else {
+                    Text("Create Verified Backup")
                 }
             }
-            .disabled(controller.sessionState.isActive)
+            .disabled(controller.sessionState.isActive || controller.isStorageOperationBusy)
 
             if !controller.backups.isEmpty {
                 ForEach(controller.backups) { backup in
@@ -287,15 +316,18 @@ struct SettingsView: View {
                         }
                         Spacer()
                         Button("Restore") {
-                            do {
-                                try controller.restoreBackup(backup)
-                                feedbackMessage = "Backup verified and restored."
-                            } catch {
-                                feedbackMessage = error.localizedDescription
+                            Task {
+                                do {
+                                    feedbackMessage = "Verifying and restoring backup..."
+                                    try await controller.restoreBackupAsync(backup)
+                                    feedbackMessage = "Backup verified and restored."
+                                } catch {
+                                    feedbackMessage = error.localizedDescription
+                                }
                             }
                         }
                         .buttonStyle(.bordered)
-                        .disabled(controller.sessionState.isActive)
+                        .disabled(controller.sessionState.isActive || controller.isStorageOperationBusy)
                     }
                 }
             }
@@ -303,17 +335,17 @@ struct SettingsView: View {
             Button("Import Compatible Image (.erofs / .ext4)") {
                 showImportPicker = true
             }
-            .disabled(controller.sessionState.isActive)
+            .disabled(controller.sessionState.isActive || controller.isStorageOperationBusy)
 
             Button("Reinstall Ubuntu Touch") {
                 showReinstallConfirm = true
             }
-            .disabled(controller.sessionState.isActive)
+            .disabled(controller.sessionState.isActive || controller.isStorageOperationBusy)
 
             Button("Factory Reset...", role: .destructive) {
                 showFactoryResetAlert = true
             }
-            .disabled(controller.sessionState.isActive)
+            .disabled(controller.sessionState.isActive || controller.isStorageOperationBusy)
         } header: {
             Label("Storage", systemImage: "internaldrive")
         }
@@ -443,12 +475,10 @@ struct SettingsView: View {
     private var developerToolsSection: some View {
         Section {
             Button("Open Developer Tools & Console") {
-                dismiss()
-                controller.showDeveloperTools = true
+                controller.presentSheet(.developerTools)
             }
             Button("Boot into Recovery Mode (rescue.target)") {
-                dismiss()
-                controller.startUbuntuTouch(recoveryMode: true)
+                controller.dismissActiveSheetAndStart(recoveryMode: true)
             }
             .disabled(controller.sessionState.isActive || controller.installedSystem == nil)
         } header: {

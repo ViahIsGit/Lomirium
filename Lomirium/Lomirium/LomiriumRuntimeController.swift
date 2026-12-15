@@ -37,11 +37,23 @@ enum GuestSessionState: Equatable {
     }
 }
 
+/// Modal sheets managed cleanly one-at-a-time per presenter to avoid UIKit dismissal races.
+enum LomiriumModalSheet: String, Identifiable {
+    case setupWizard
+    case settings
+    case developerTools
+    case guestFiles
+
+    var id: String { rawValue }
+}
+
 /// Captures a throttled PNG thumbnail from `kernarium_runtime_set_frame_sink`
-/// so HomeView displays a genuine preview of the last Ubuntu Touch session.
-private final class SessionPreviewSinkBox: @unchecked Sendable {
+/// so HomeView displays a genuine preview of the last Ubuntu Touch session
+/// without blocking the runtime display thread on PNG encoding or disk I/O.
+nonisolated private final class SessionPreviewSinkBox: @unchecked Sendable {
     let previewURL: URL
     private let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+    private let encodeQueue = DispatchQueue(label: "space.dksocial.lomirium.preview", qos: .utility)
     private let lock = NSLock()
     private var lastCaptureTime: TimeInterval = 0
     var onPreviewUpdated: (@Sendable () -> Void)?
@@ -62,20 +74,24 @@ private final class SessionPreviewSinkBox: @unchecked Sendable {
         let pixelBuffer = Unmanaged<CVPixelBuffer>.fromOpaque(rawBuffer).takeUnretainedValue()
         let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
         guard let cgImage = ciContext.createCGImage(ciImage, from: ciImage.extent) else { return }
-        let uiImage = UIImage(cgImage: cgImage)
-        guard let png = uiImage.pngData() else { return }
-        try? png.write(to: previewURL, options: .atomic)
-        onPreviewUpdated?()
+        let targetURL = previewURL
+        let callback = onPreviewUpdated
+        encodeQueue.async {
+            let uiImage = UIImage(cgImage: cgImage)
+            guard let png = uiImage.pngData() else { return }
+            try? png.write(to: targetURL, options: .atomic)
+            callback?()
+        }
     }
 }
 
-private func touchariumFrameSinkCallback(
-    _ context: UnsafeMutableRawPointer?,
-    _ pixelBuffer: UnsafeMutableRawPointer?
-) {
-    guard let context else { return }
-    let box = Unmanaged<SessionPreviewSinkBox>.fromOpaque(context).takeUnretainedValue()
-    box.handlePixelBuffer(pixelBuffer)
+nonisolated private struct RawTelemetryPoll: Sendable {
+    let sample: RuntimeStatisticsSample
+    let guestMemoryTotalBytes: UInt64
+    let guestMemoryAvailableBytes: UInt64
+    let gpuBudgetBytes: UInt64
+    let gpuUsageBytes: UInt64
+    let gpuMemoryRefusals: UInt64
 }
 
 /// Main runtime orchestrator bridging SwiftUI views to Kernarium's Linux runtime
@@ -99,6 +115,7 @@ final class LomiriumRuntimeController {
     var jitStatus: LomiriumJITStatus = .interpreterOnly
     var isStikDebugInstalled = false
     var isRuntimeLoaded = false
+    var isStorageOperationBusy = false
     var lastExitStatus: Int32?
     var sessionRecordSummary: String?
     var lastPreviewImage: UIImage?
@@ -110,13 +127,17 @@ final class LomiriumRuntimeController {
     var bannerMessage: String?
 
     var showGuestSession = false
-    var showSetupWizard = false
-    var showSettings = false
-    var showDeveloperTools = false
-    var showGuestFiles = false
+    var activeHomeSheet: LomiriumModalSheet?
+    var activeSessionSheet: LomiriumModalSheet?
     var showPerformanceHUD = false
     var virtualKeyboardVisible = false
 
+    var isAnySheetPresented: Bool {
+        activeHomeSheet != nil || activeSessionSheet != nil
+    }
+
+    private var pendingSheetAfterDismiss: LomiriumModalSheet?
+    private var pendingBootAfterDismiss: Bool?
     private var currentMetalView: GuestMetalView?
     private var currentDisplayGeometry: GuestDisplayGeometry?
     private var telemetryCalculator = TelemetryCalculator()
@@ -125,7 +146,7 @@ final class LomiriumRuntimeController {
     private var retainedPreviewSinkPointer: UnsafeMutableRawPointer?
     private var isQuiesced = false
     private var restartPending = false
-    private var thermalObserver: NSObjectProtocol?
+    nonisolated(unsafe) private var thermalObserver: NSObjectProtocol?
     private let hapticImpact = UIImpactFeedbackGenerator(style: .light)
 
     private final class HardwareSinkAdapter: GuestHardwareSink {
@@ -155,9 +176,11 @@ final class LomiriumRuntimeController {
     private let hardwareSink = HardwareSinkAdapter()
 
     init() {
-        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+        // Store guest images and disks under Library/Lomirium (never "Application Support"),
+        // because Linux UML UBD kernel arguments cannot contain whitespace.
+        let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        let baseDir = appSupport.appendingPathComponent("Lomirium", isDirectory: true)
+        let baseDir = library.appendingPathComponent("Lomirium", isDirectory: true)
         let storageManager = LomiriumStorageManager(baseDirectory: baseDir)
         try? storageManager.ensureDirectories()
         self.storage = storageManager
@@ -180,13 +203,77 @@ final class LomiriumRuntimeController {
         observeThermalState()
 
         if installedSystem == nil {
-            showSetupWizard = true
+            activeHomeSheet = .setupWizard
         }
     }
 
     deinit {
         if let thermalObserver {
             NotificationCenter.default.removeObserver(thermalObserver)
+        }
+    }
+
+    // MARK: - Sheet Routing (Prevents UIKit Presentation / Dismissal Collisions)
+
+    func presentSheet(_ sheet: LomiriumModalSheet) {
+        pendingBootAfterDismiss = nil
+        if showGuestSession {
+            if let current = activeSessionSheet, current != sheet {
+                pendingSheetAfterDismiss = sheet
+                activeSessionSheet = nil
+            } else {
+                activeSessionSheet = sheet
+            }
+        } else {
+            if let current = activeHomeSheet, current != sheet {
+                pendingSheetAfterDismiss = sheet
+                activeHomeSheet = nil
+            } else {
+                activeHomeSheet = sheet
+            }
+        }
+    }
+
+    func dismissActiveSheetAndStart(recoveryMode: Bool) {
+        pendingSheetAfterDismiss = nil
+        if showGuestSession {
+            if activeSessionSheet != nil {
+                pendingBootAfterDismiss = recoveryMode
+                activeSessionSheet = nil
+            } else {
+                startUbuntuTouch(recoveryMode: recoveryMode)
+            }
+        } else {
+            if activeHomeSheet != nil {
+                pendingBootAfterDismiss = recoveryMode
+                activeHomeSheet = nil
+            } else {
+                startUbuntuTouch(recoveryMode: recoveryMode)
+            }
+        }
+    }
+
+    func handleHomeSheetDismissed() {
+        if let recovery = pendingBootAfterDismiss {
+            pendingBootAfterDismiss = nil
+            startUbuntuTouch(recoveryMode: recovery)
+            return
+        }
+        if let next = pendingSheetAfterDismiss {
+            pendingSheetAfterDismiss = nil
+            activeHomeSheet = next
+        }
+    }
+
+    func handleSessionSheetDismissed() {
+        if let recovery = pendingBootAfterDismiss {
+            pendingBootAfterDismiss = nil
+            startUbuntuTouch(recoveryMode: recovery)
+            return
+        }
+        if let next = pendingSheetAfterDismiss {
+            pendingSheetAfterDismiss = nil
+            activeSessionSheet = next
         }
     }
 
@@ -222,6 +309,7 @@ final class LomiriumRuntimeController {
         kernarium_runtime_loader_set_restart_handler { [weak self] event, count in
             Task { @MainActor [weak self] in
                 guard let self else { return }
+                self.restartPending = false
                 if event == UInt32(KERNARIUM_RUNTIME_RESTART_BEGAN) {
                     self.sessionState = .booting
                     self.consoleBuffer.append("\n[Lomirium] Guest restart #\(count) initiated...\n")
@@ -245,7 +333,7 @@ final class LomiriumRuntimeController {
                 if status == Int32(KERNARIUM_RUNTIME_INPUT_STATUS_POINTER_REGISTERED) {
                     self.hardwareInput.routesPointer = on
                 } else if status == Int32(KERNARIUM_RUNTIME_INPUT_STATUS_POINTER_CAPTURE) {
-                    self.hardwareInput.pointerCaptured = on
+                    self.hardwareInput.capturing = on
                 } else if status == Int32(KERNARIUM_RUNTIME_INPUT_STATUS_CAPS_LOCK) {
                     self.hardwareInput.setGuestCapsLock(on)
                 }
@@ -269,17 +357,26 @@ final class LomiriumRuntimeController {
         isStikDebugInstalled = UIApplication.shared.canOpenURL(StikDebugURLBuilder.probeURL)
 
         let entitlements = kernarium_runtime_loader_memory_entitlements()
+        let ceilingMiB = kernarium_runtime_loader_guest_memory_ceiling_mib()
         let physGB = Double(entitlements.physical_memory_bytes) / Double(1024 * 1024 * 1024)
         let limitGB = Double(entitlements.memory_limit_bytes) / Double(1024 * 1024 * 1024)
+        var summary: String
         if entitlements.memory_limit_bytes > 0 {
-            memoryEntitlementsSummary = String(
-                format: "%.1f GiB host RAM • %.1f GiB app memory limit",
-                physGB,
-                limitGB
-            )
+            summary = String(format: "%.1f GiB host RAM • %.1f GiB app limit", physGB, limitGB)
         } else {
-            memoryEntitlementsSummary = String(format: "%.1f GiB host RAM", physGB)
+            summary = String(format: "%.1f GiB host RAM", physGB)
         }
+        var missing: [String] = []
+        if entitlements.increased_memory_limit == UInt8(KERNARIUM_ENTITLEMENT_STATUS_MISSING) {
+            missing.append("Increased Memory Limit")
+        }
+        if entitlements.extended_virtual_addressing == UInt8(KERNARIUM_ENTITLEMENT_STATUS_MISSING) || ceilingMiB == 0 {
+            missing.append("Extended Virtual Addressing")
+        }
+        if !missing.isEmpty {
+            summary += " • Missing: \(missing.joined(separator: ", "))"
+        }
+        memoryEntitlementsSummary = summary
 
         microphoneAccessGranted = AVAudioApplication.shared.recordPermission == .granted
         refreshJITStatus()
@@ -337,6 +434,10 @@ final class LomiriumRuntimeController {
         guard let url = StikDebugURLBuilder.enableJITURL(bundleIdentifier: bundleID, processIdentifier: pid) else {
             return
         }
+        if !configuration.preferJITWhenAvailable {
+            configuration.preferJITWhenAvailable = true
+            saveConfiguration()
+        }
         triggerHaptic()
         UIApplication.shared.open(url)
     }
@@ -351,6 +452,13 @@ final class LomiriumRuntimeController {
         }
     }
 
+    func clearDetachedMetalViewIfIdle() {
+        if !isVMThreadRunning && currentMetalView?.window == nil {
+            currentMetalView = nil
+            currentDisplayGeometry = nil
+        }
+    }
+
     private var isVMThreadRunning = false
 
     func startUbuntuTouch(recoveryMode: Bool = false) {
@@ -359,11 +467,15 @@ final class LomiriumRuntimeController {
             return
         }
         guard installedSystem != nil, let rootfsURL = storage.activeRootFSURL() else {
-            showSetupWizard = true
+            presentSheet(.setupWizard)
             return
         }
         guard LomiriumStorageManager.isUsableUBDPath(rootfsURL.path) else {
             sessionState = .failed("RootFS path contains characters unsupported by UBD: \(rootfsURL.path)")
+            return
+        }
+        guard LomiriumStorageManager.isUsableUBDPath(storage.userDataDiskURL.path) else {
+            sessionState = .failed("Persistent disk path contains characters unsupported by UBD: \(storage.userDataDiskURL.path)")
             return
         }
 
@@ -378,13 +490,18 @@ final class LomiriumRuntimeController {
         saveConfiguration()
         triggerHaptic()
 
+        if currentMetalView?.window == nil {
+            currentMetalView = nil
+            currentDisplayGeometry = nil
+        }
+
         sessionState = .booting
         showGuestSession = true
         consoleBuffer.append(
             "\n=== Lomirium \(LomiriumIdentity.version) (\(LomiriumIdentity.codename)) — Booting \(installedSystem?.displayName ?? "Ubuntu Touch") ===\n"
         )
 
-        if let view = currentMetalView, let geom = currentDisplayGeometry {
+        if let view = currentMetalView, view.window != nil, let geom = currentDisplayGeometry {
             launchGuestThread(on: view, geometry: geom)
         }
     }
@@ -435,8 +552,10 @@ final class LomiriumRuntimeController {
             try? storage.saveInstalledMetadata(meta)
         }
 
-        let width = max(360, UInt32(geometry.pixelSize.width))
-        let height = max(640, UInt32(geometry.pixelSize.height))
+        let rawW = geometry.pixelSize.width.isFinite ? geometry.pixelSize.width : 360.0
+        let rawH = geometry.pixelSize.height.isFinite ? geometry.pixelSize.height : 640.0
+        let width = UInt32(max(360.0, min(4096.0, rawW)))
+        let height = UInt32(max(640.0, min(4096.0, rawH)))
         let dpi = max(160, geometry.dotsPerInch)
 
         startTelemetryPolling()
@@ -501,19 +620,23 @@ final class LomiriumRuntimeController {
 
         if status == 0 {
             sessionState = .stopped
+            activeSessionSheet = nil
             showGuestSession = false
+            currentMetalView = nil
+            currentDisplayGeometry = nil
         } else if status == Int32(KERNARIUM_RUNTIME_RESULT_MEMORY_REFUSED) {
             sessionState = .failed("iOS refused the requested \(configuration.guestMemoryMiB) MiB RAM allocation. Lower guest RAM in Performance settings and try again.")
         } else if status == Int32(KERNARIUM_RUNTIME_RESULT_RESTART_LOOP) {
             sessionState = .failed("Guest restarted repeatedly in a crash loop. Boot into Recovery Mode from Developer Tools to inspect logs.")
         } else {
-            sessionState = .failed("Guest exited with status \(status). Check Kernel Console in Developer Tools for details.")
+            sessionState = .failed("Guest exited with status \(status). Open Kernel Console in Developer Tools for details.")
         }
     }
 
     func stopUbuntuTouch() {
         guard sessionState.isActive else { return }
         triggerHaptic()
+        restartPending = false
         sessionState = .stopping
         consoleBuffer.append("\n[Lomirium] Syncing guest storage and shutting down cleanly...\n")
         Task.detached(priority: .userInitiated) { [guestBridge] in
@@ -548,6 +671,9 @@ final class LomiriumRuntimeController {
     }
 
     func handleScenePhaseChange(_ phase: ScenePhase) {
+        if phase == .active {
+            refreshJITStatus()
+        }
         guard isVMThreadRunning else { return }
         switch phase {
         case .background:
@@ -571,7 +697,6 @@ final class LomiriumRuntimeController {
                 }
             }
             hardwareInput.isActive = configuration.hardwareKeyboardAndPointerEnabled
-            refreshJITStatus()
         case .inactive:
             break
         @unknown default:
@@ -593,7 +718,16 @@ final class LomiriumRuntimeController {
         let ptr = Unmanaged.passRetained(box).toOpaque()
         previewSinkBox = box
         retainedPreviewSinkPointer = ptr
-        _ = kernarium_runtime_loader_set_frame_sink(touchariumFrameSinkCallback, ptr, 480, 1)
+        _ = kernarium_runtime_loader_set_frame_sink(
+            { context, pixelBuffer in
+                guard let context else { return }
+                let sinkBox = Unmanaged<SessionPreviewSinkBox>.fromOpaque(context).takeUnretainedValue()
+                sinkBox.handlePixelBuffer(pixelBuffer)
+            },
+            ptr,
+            480,
+            1
+        )
     }
 
     private func removePreviewFrameSink() {
@@ -614,7 +748,7 @@ final class LomiriumRuntimeController {
                 guard let self, self.isVMThreadRunning else { break }
                 let thermal = Self.currentThermalLevel()
                 let resMode = self.configuration.resolutionMode
-                let snapshot: TelemetrySnapshot? = await Task.detached(priority: .utility) {
+                let polled: RawTelemetryPoll? = await Task.detached(priority: .utility) {
                     var stats = kernarium_runtime_statistics()
                     stats.struct_size = UInt32(MemoryLayout<kernarium_runtime_statistics>.size)
                     guard kernarium_runtime_loader_read_statistics(&stats) == 0 else { return nil }
@@ -636,46 +770,27 @@ final class LomiriumRuntimeController {
                         offeredFrames: stats.offered_frames,
                         displayActive: stats.display_active == 1
                     )
-                    return TelemetrySnapshot(
-                        presentedFPS: Double(sample.presentedFrames),
-                        offeredFPS: Double(sample.offeredFrames),
-                        cpuUtilizationPercent: Double(sample.processorTimeNS),
-                        guestMemoryUsedBytes: gmemOK ? (gmem.total_bytes - min(gmem.total_bytes, gmem.available_bytes)) : 0,
+                    return RawTelemetryPoll(
+                        sample: sample,
                         guestMemoryTotalBytes: gmemOK ? gmem.total_bytes : 0,
+                        guestMemoryAvailableBytes: gmemOK ? min(gmem.total_bytes, gmem.available_bytes) : 0,
                         gpuBudgetBytes: gfxOK ? gfx.budget_bytes : 0,
                         gpuUsageBytes: gfxOK ? gfx.usage_bytes : 0,
-                        gpuMemoryRefusals: gfxOK ? gfx.memory_refusals : 0,
-                        thermalLevel: thermal,
-                        recommendedScaleFactor: resMode.scaleFactor(thermalLevel: thermal)
+                        gpuMemoryRefusals: gfxOK ? gfx.memory_refusals : 0
                     )
                 }.value
 
-                if snapshot != nil {
-                    // Recompute accurate per-second FPS and CPU deltas on main actor
-                    var stats = kernarium_runtime_statistics()
-                    stats.struct_size = UInt32(MemoryLayout<kernarium_runtime_statistics>.size)
-                    if kernarium_runtime_loader_read_statistics(&stats) == 0, let snap = snapshot {
-                        let sample = RuntimeStatisticsSample(
-                            bootIndex: stats.boot_index,
-                            processorCount: stats.processor_count,
-                            timestampNS: stats.timestamp_ns,
-                            processorTimeNS: stats.processor_time_ns,
-                            presentedFrames: stats.presented_frames,
-                            offeredFrames: stats.offered_frames,
-                            displayActive: stats.display_active == 1
-                        )
-                        self.telemetry = self.telemetryCalculator.record(
-                            sample: sample,
-                            guestMemoryTotalBytes: snap.guestMemoryTotalBytes,
-                            guestMemoryAvailableBytes: snap.guestMemoryTotalBytes >= snap.guestMemoryUsedBytes
-                                ? snap.guestMemoryTotalBytes - snap.guestMemoryUsedBytes : 0,
-                            gpuBudgetBytes: snap.gpuBudgetBytes,
-                            gpuUsageBytes: snap.gpuUsageBytes,
-                            gpuMemoryRefusals: snap.gpuMemoryRefusals,
-                            thermalLevel: thermal,
-                            resolutionMode: resMode
-                        )
-                    }
+                if let polled {
+                    self.telemetry = self.telemetryCalculator.record(
+                        sample: polled.sample,
+                        guestMemoryTotalBytes: polled.guestMemoryTotalBytes,
+                        guestMemoryAvailableBytes: polled.guestMemoryAvailableBytes,
+                        gpuBudgetBytes: polled.gpuBudgetBytes,
+                        gpuUsageBytes: polled.gpuUsageBytes,
+                        gpuMemoryRefusals: polled.gpuMemoryRefusals,
+                        thermalLevel: thermal,
+                        resolutionMode: resMode
+                    )
                 }
             }
         }
@@ -767,15 +882,60 @@ final class LomiriumRuntimeController {
         markInstallCompleted(meta)
     }
 
+    /// Runs multi-gigabyte image copy and streaming SHA-256 verification off the main actor
+    /// to keep iOS UI responsive and avoid Watchdog termination.
+    func importLocalImageAsync(from url: URL) async throws {
+        guard !isStorageOperationBusy else { return }
+        isStorageOperationBusy = true
+        defer { isStorageOperationBusy = false }
+
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+
+        let storageCopy = storage
+        let diskGiB = configuration.virtualDiskGiB
+        let meta = try await Task.detached(priority: .userInitiated) { () -> InstalledSystemMetadata in
+            let imported = try storageCopy.importCompatibleRootFS(from: url)
+            _ = try storageCopy.ensureUserDataDisk(sizeGiB: diskGiB)
+            return imported
+        }.value
+        markInstallCompleted(meta)
+    }
+
     func createBackup() throws {
         guard !sessionState.isActive else { return }
         _ = try storage.createBackup(systemVersion: installedSystem?.version ?? "unknown")
         refreshStorageState()
     }
 
+    func createBackupAsync() async throws {
+        guard !sessionState.isActive, !isStorageOperationBusy else { return }
+        isStorageOperationBusy = true
+        defer { isStorageOperationBusy = false }
+
+        let storageCopy = storage
+        let version = installedSystem?.version ?? "unknown"
+        _ = try await Task.detached(priority: .userInitiated) {
+            try storageCopy.createBackup(systemVersion: version)
+        }.value
+        refreshStorageState()
+    }
+
     func restoreBackup(_ backup: BackupDescriptor) throws {
         guard !sessionState.isActive else { return }
         try storage.restoreBackup(backup)
+        refreshStorageState()
+    }
+
+    func restoreBackupAsync(_ backup: BackupDescriptor) async throws {
+        guard !sessionState.isActive, !isStorageOperationBusy else { return }
+        isStorageOperationBusy = true
+        defer { isStorageOperationBusy = false }
+
+        let storageCopy = storage
+        try await Task.detached(priority: .userInitiated) {
+            try storageCopy.restoreBackup(backup)
+        }.value
         refreshStorageState()
     }
 
@@ -791,7 +951,7 @@ final class LomiriumRuntimeController {
         guard !sessionState.isActive else { return }
         try storage.prepareReinstall(preserveUserData: preserveUserData)
         refreshStorageState()
-        showSetupWizard = true
+        presentSheet(.setupWizard)
     }
 
     func performFactoryReset(confirmationPhrase: String) throws {
@@ -802,11 +962,12 @@ final class LomiriumRuntimeController {
         sessionRecordSummary = nil
         consoleBuffer.clear()
         refreshStorageState()
-        showSetupWizard = true
+        presentSheet(.setupWizard)
     }
 
     func exportDiagnosticsReportURL() -> URL? {
-        let file = storage.logsDirectory.appendingPathComponent("toucharium-diagnostics-\(Int(Date().timeIntervalSince1970)).txt")
+        try? storage.ensureDirectories()
+        let file = storage.logsDirectory.appendingPathComponent("lomirium-diagnostics-latest.txt")
         var report = """
         Lomirium Diagnostics Report
         App: \(LomiriumIdentity.appName) \(LomiriumIdentity.version) (\(LomiriumIdentity.codename)) by \(LomiriumIdentity.developer)
@@ -817,6 +978,8 @@ final class LomiriumRuntimeController {
         JIT Status: \(jitStatus.shortLabel)
         Thermal State: \(Self.currentThermalLevel().label)
         VM Config: \(configuration.guestMemoryMiB) MiB RAM, \(configuration.vcpuCount) vCPUs, \(configuration.virtualDiskGiB) GiB disk, backend=\(configuration.graphicsBackend.rawValue)
+        RootFS Path: \(storage.activeRootFSURL()?.path ?? "None")
+        Overlay Path: \(storage.userDataDiskURL.path)
         Installed OS: \(installedSystem?.displayName ?? "None") (\(installedSystem?.version ?? "-"))
         Last Session Record: \(sessionRecordSummary ?? "None")
 
@@ -843,7 +1006,12 @@ final class LomiriumRuntimeController {
         if factor >= 0.99 {
             return .native
         }
-        return .factor(max(1.0, UIScreen.main.scale * factor))
+        let nativeScale = currentMetalView?.window?.windowScene?.screen.scale
+            ?? UIApplication.shared.connectedScenes
+                .compactMap { ($0 as? UIWindowScene)?.screen.scale }
+                .first
+            ?? 3.0
+        return .factor(max(1.0, nativeScale * factor))
     }
 
     func triggerHaptic() {

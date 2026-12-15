@@ -68,7 +68,7 @@ public enum LomiriumStorageError: Error, LocalizedError, Equatable {
 /// rootfs image, persistent ext4 overlay disk, backups, resume data, install journal,
 /// session preview PNG, session crash record, and exported diagnostics.
 public struct LomiriumStorageManager: Sendable {
-    public static let factoryResetConfirmationToken = "RESET TOUCHARIUM"
+    public static let factoryResetConfirmationToken = "RESET LOMIRIUM"
     public static let bytesPerGiB: Int64 = 1024 * 1024 * 1024
 
     public let rootDirectory: URL
@@ -101,6 +101,12 @@ public struct LomiriumStorageManager: Sendable {
         let fm = FileManager.default
         for dir in [rootDirectory, imagesDirectory, disksDirectory, backupsDirectory, downloadsDirectory, logsDirectory] {
             try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        // Exclude multi-gigabyte guest images, disks, downloads, and backups from iCloud Backup.
+        for var excludedDir in [imagesDirectory, disksDirectory, backupsDirectory, downloadsDirectory] {
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try? excludedDir.setResourceValues(values)
         }
     }
 
@@ -266,15 +272,21 @@ public struct LomiriumStorageManager: Sendable {
         let destination = imagesDirectory.appendingPathComponent(targetName)
         let staging = imagesDirectory.appendingPathComponent(".\(targetName).staging")
         let fm = FileManager.default
+        try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: staging.path)
         try? fm.removeItem(at: staging)
         try fm.copyItem(at: sourceURL, to: staging)
         let digest = try ChecksumVerifier.sha256Hex(ofFileAt: staging)
         let attrs = try fm.attributesOfItem(atPath: staging.path)
         let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
         if fm.fileExists(atPath: destination.path) {
+            try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: destination.path)
             _ = try fm.replaceItemAt(destination, withItemAt: staging)
         } else {
             try fm.moveItem(at: staging, to: destination)
+        }
+        // KernariumRuntime requires ext4 rootfs images to be immutable (no write bits).
+        if detected == .ext4 {
+            try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: destination.path)
         }
         let metadata = InstalledSystemMetadata(
             releaseID: "imported-\(digest.prefix(12))",
@@ -297,7 +309,10 @@ public struct LomiriumStorageManager: Sendable {
         try? fm.removeItem(at: metadataURL)
         try? fm.removeItem(at: installJournalURL)
         if let files = try? fm.contentsOfDirectory(at: imagesDirectory, includingPropertiesForKeys: nil) {
-            for file in files { try? fm.removeItem(at: file) }
+            for file in files {
+                try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+                try? fm.removeItem(at: file)
+            }
         }
         if !preserveUserData {
             try? fm.removeItem(at: userDataDiskURL)
@@ -311,6 +326,11 @@ public struct LomiriumStorageManager: Sendable {
             throw LomiriumStorageError.invalidConfirmationPhrase
         }
         let fm = FileManager.default
+        if let files = try? fm.contentsOfDirectory(at: imagesDirectory, includingPropertiesForKeys: nil) {
+            for file in files {
+                try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: file.path)
+            }
+        }
         for item in [imagesDirectory, disksDirectory, downloadsDirectory, logsDirectory, metadataURL, installJournalURL, sessionPreviewURL, sessionRecordURL, configurationURL] {
             try? fm.removeItem(at: item)
         }

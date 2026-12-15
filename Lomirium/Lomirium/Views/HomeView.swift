@@ -48,7 +48,7 @@ struct HomeView: View {
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button {
-                        controller.showDeveloperTools = true
+                        controller.presentSheet(.developerTools)
                     } label: {
                         Image(systemName: "terminal")
                             .foregroundStyle(LomiriumTheme.accentOrange)
@@ -56,7 +56,7 @@ struct HomeView: View {
                     .accessibilityLabel("Developer Tools")
 
                     Button {
-                        controller.showSettings = true
+                        controller.presentSheet(.settings)
                     } label: {
                         Image(systemName: "gearshape.fill")
                             .foregroundStyle(LomiriumTheme.textPrimary)
@@ -145,7 +145,7 @@ struct HomeView: View {
                 .foregroundStyle(LomiriumTheme.textSecondary)
             HStack(spacing: 10) {
                 Button("Resume Setup") {
-                    controller.showSetupWizard = true
+                    controller.presentSheet(.setupWizard)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(LomiriumTheme.accentPurple)
@@ -323,7 +323,7 @@ struct HomeView: View {
                 .foregroundStyle(LomiriumTheme.textSecondary)
                 .multilineTextAlignment(.center)
             Button {
-                controller.showSetupWizard = true
+                controller.presentSheet(.setupWizard)
             } label: {
                 Label("Open Setup Wizard", systemImage: "wand.and.stars")
                     .font(.headline)

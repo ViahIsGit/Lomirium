@@ -46,7 +46,7 @@ struct DeveloperToolsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    if let url = exportFileURL ?? controller.exportDiagnosticsReportURL() {
+                    if let url = exportFileURL {
                         ShareLink(item: url) {
                             Label("Export Logs", systemImage: "square.and.arrow.up")
                         }
@@ -57,6 +57,9 @@ struct DeveloperToolsView: View {
                 }
             }
             .onAppear {
+                exportFileURL = controller.exportDiagnosticsReportURL()
+            }
+            .onChange(of: controller.consoleBuffer.lines.count) { _, _ in
                 exportFileURL = controller.exportDiagnosticsReportURL()
             }
         }
@@ -176,8 +179,7 @@ struct DeveloperToolsView: View {
                     .foregroundStyle(LomiriumTheme.textSecondary)
 
                 Button {
-                    dismiss()
-                    controller.startUbuntuTouch(recoveryMode: true)
+                    controller.dismissActiveSheetAndStart(recoveryMode: true)
                 } label: {
                     Label("Boot into Recovery Mode", systemImage: "bolt.trianglebadge.exclamationmark")
                         .frame(maxWidth: .infinity)

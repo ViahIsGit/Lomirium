@@ -24,7 +24,7 @@ public enum PerformancePreset: String, CaseIterable, Codable, Sendable, Identifi
     public var subtitle: String {
         switch self {
         case .efficiency: return "Lower power draw and heat, adaptive 0.75x scale"
-        case .balanced: return "Recommended for iPhone 16 (60 FPS target)"
+        case .balanced: return "Balanced CPU, memory, and adaptive display scaling"
         case .performance: return "Maximum vCPUs and RAM within iOS headroom"
         case .custom: return "Manually configured CPU, RAM, and display"
         }
