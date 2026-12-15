@@ -217,16 +217,17 @@ jobs:
             .build/dependency-cache
           key: macos-ios-deps-v4-${{ hashFiles('dependencies/manifest.tsv', 'dependencies/patches/**', 'dependencies/build-apple-gpu.sh') }}
 
-      - name: Build Darwin UML Linux 6.18 ARM64 kernel artifact (case-sensitive APFSX volume)
+      - name: Build Darwin UML Linux 6.18 ARM64 kernel artifact (case-sensitive APFS volume)
         run: |
           KERNEL_DIR="$PWD/.build/kernel/mainline-6.18-arm64-4k-order3-fix-a1"
           if [ ! -f "$KERNEL_DIR/manifest.json" ]; then
             JOBS="$(sysctl -n hw.ncpu)"
             DMG="$RUNNER_TEMP/lomirium-kernel.sparseimage"
-            VOL="/Volumes/LomiriumKernel"
-            rm -f "$DMG"
-            hdiutil create -size 20g -type SPARSE -fs APFSX -volname LomiriumKernel "$DMG"
-            hdiutil attach "$DMG" -mountpoint "$VOL"
+            VOL="$RUNNER_TEMP/lomirium-kernel-vol"
+            rm -rf "$DMG" "$VOL"
+            mkdir -p "$VOL"
+            hdiutil create -size 20g -type SPARSE -fs "Case-sensitive APFS" -volname LomiriumKernel "$DMG"
+            hdiutil attach "$DMG" -mountpoint "$VOL" -nobrowse
 
             printf 'UML_KERNEL_SOURCE_DIR=%s/linux\n' "$VOL" > kernel/mainline-6.18/source-location.conf
             ./kernel/mainline-6.18/scripts/prepare-source.sh --slice arm64
@@ -253,7 +254,7 @@ jobs:
               --objcopy "$LLVM_BIN/llvm-objcopy"
 
             hdiutil detach "$VOL" || true
-            rm -f "$DMG"
+            rm -rf "$DMG" "$VOL"
           fi
 
           python3 - <<'PY'
@@ -274,7 +275,7 @@ jobs:
           PY
 
       - name: Save Darwin UML Linux 6.18 kernel cache
-        if: always() && steps.cache-kernel.outputs.cache-hit != 'true'
+        if: steps.cache-kernel.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: |
