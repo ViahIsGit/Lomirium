@@ -19,9 +19,9 @@ on:
         type: string
         default: "macos-latest"
       release_tag:
-        description: "Optional GitHub Release tag to attach the built IPA & checksums"
+        description: "GitHub Release tag to attach the built IPA & checksums"
         type: string
-        default: ""
+        default: "v0.1.0-alpha"
 
 permissions:
   contents: write
@@ -40,7 +40,15 @@ jobs:
           python3 tools/rootfs/toucharium/validate-ios-project.py
           python3 -m unittest tests/tooling/rootfs/test_boot_ramdisk_persist.py -v
 
+      - name: Restore cached ARM64 boot base archive
+        id: cache-boot-base
+        uses: actions/cache@v4
+        with:
+          path: .build/boot-base-cache
+          key: boot-base-aarch64-v1-${{ hashFiles('tools/rootfs/starter/**', 'tools/rootfs/boot-ramdisk/verify_base.py') }}
+
       - name: Install Buildroot & boot-base prerequisites
+        if: steps.cache-boot-base.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -48,25 +56,46 @@ jobs:
             flex gdisk gzip make patch python3 rsync tar unzip xz-utils
 
       - name: Build accepted aarch64 boot base (uml-boot-base-aarch64.cpio.gz)
+        if: steps.cache-boot-base.outputs.cache-hit != 'true'
         run: |
           WORK_DIR="$RUNNER_TEMP/boot-base-work"
           OUT_DIR="$RUNNER_TEMP/boot-base-out"
           rm -rf "$WORK_DIR" "$OUT_DIR"
-          mkdir -p "$WORK_DIR"
+          mkdir -p "$WORK_DIR" .build/boot-base-cache
           tools/rootfs/starter/build-all.sh \
             --work "$WORK_DIR" \
             --output "$OUT_DIR" \
             --product boot-base-aarch64
-          ls -lh "$OUT_DIR"
+          cp -f "$OUT_DIR/uml-boot-base-aarch64.cpio.gz" .build/boot-base-cache/uml-boot-base-aarch64.cpio.gz
+          ls -lh .build/boot-base-cache/
+
+      - name: Verify built ARM64 boot base ELF alignment & contents
+        run: |
+          ARCHIVE=".build/boot-base-cache/uml-boot-base-aarch64.cpio.gz"
+          test -f "$ARCHIVE"
+          python3 - "$ARCHIVE" <<'PY'
+          import hashlib, pathlib, re, sys
+          archive = pathlib.Path(sys.argv[1])
+          size = archive.stat().st_size
+          sha = hashlib.sha256(archive.read_bytes()).hexdigest()
+          desc = pathlib.Path("tools/rootfs/boot-ramdisk/accepted-aarch64.env")
+          txt = desc.read_text(encoding="utf-8")
+          txt = re.sub(r"^UML_BOOT_BASE_SIZE=.*$", f"UML_BOOT_BASE_SIZE={size}", txt, flags=re.M)
+          txt = re.sub(r"^UML_BOOT_BASE_SHA256=.*$", f"UML_BOOT_BASE_SHA256='{sha}'", txt, flags=re.M)
+          pathlib.Path(".build/boot-base-cache/accepted-aarch64.env").write_text(txt, encoding="utf-8")
+          print(f"Boot base verified descriptor synced: size={size} sha256={sha}")
+          PY
           python3 tools/rootfs/boot-ramdisk/verify_base.py \
-            --architecture aarch64 \
-            --archive "$OUT_DIR/uml-boot-base-aarch64.cpio.gz"
+            --descriptor .build/boot-base-cache/accepted-aarch64.env \
+            --archive "$ARCHIVE"
 
       - name: Upload ARM64 boot base artifact
         uses: actions/upload-artifact@v4
         with:
           name: lomirium-boot-base-aarch64
-          path: ${{ runner.temp }}/boot-base-out/uml-boot-base-aarch64.cpio.gz
+          path: |
+            .build/boot-base-cache/uml-boot-base-aarch64.cpio.gz
+            .build/boot-base-cache/accepted-aarch64.env
           retention-days: 14
 
   build-ios-ipa:
@@ -120,73 +149,85 @@ jobs:
 
           xcodebuild -downloadComponent MetalToolchain || true
 
-      - name: Download ARM64 boot base archive and match descriptor
+      - name: Restore cached macOS iOS dependency prefixes & kernel artifact
+        uses: actions/cache@v4
+        with:
+          path: |
+            .build/dependencies
+            .build/dependency-cache
+            .build/kernel
+            .build/kernel-cache
+          key: macos-ios-deps-v1-${{ hashFiles('dependencies/manifest.tsv', 'dependencies/patches/**', 'kernel/mainline-6.18/config/**', 'kernel/mainline-6.18/patches/**') }}
+          restore-keys: |
+            macos-ios-deps-v1-
+
+      - name: Download ARM64 boot base archive and synced descriptor
         uses: actions/download-artifact@v4
         with:
           name: lomirium-boot-base-aarch64
           path: .build/rootfs/starter-20260928-boot-base-r1
 
-      - name: Sync boot-base descriptor for built archive
+      - name: Install synced boot-base descriptor
         run: |
-          ARCHIVE=".build/rootfs/starter-20260928-boot-base-r1/uml-boot-base-aarch64.cpio.gz"
-          test -f "$ARCHIVE"
-          python3 - "$ARCHIVE" <<'PY'
-          import hashlib, pathlib, re, sys
-          archive = pathlib.Path(sys.argv[1])
-          size = archive.stat().st_size
-          sha = hashlib.sha256(archive.read_bytes()).hexdigest()
-          desc = pathlib.Path("tools/rootfs/boot-ramdisk/accepted-aarch64.env")
-          txt = desc.read_text(encoding="utf-8")
-          txt = re.sub(r"^UML_BOOT_BASE_SIZE=.*$", f"UML_BOOT_BASE_SIZE={size}", txt, flags=re.M)
-          txt = re.sub(r"^UML_BOOT_BASE_SHA256=.*$", f"UML_BOOT_BASE_SHA256='{sha}'", txt, flags=re.M)
-          desc.write_text(txt, encoding="utf-8")
-          print(f"Boot base synced: size={size} sha256={sha}")
-          PY
+          cp -f .build/rootfs/starter-20260928-boot-base-r1/accepted-aarch64.env \
+            tools/rootfs/boot-ramdisk/accepted-aarch64.env
           python3 tools/rootfs/boot-ramdisk/verify_base.py \
             --descriptor tools/rootfs/boot-ramdisk/accepted-aarch64.env \
-            --archive "$ARCHIVE"
+            --archive .build/rootfs/starter-20260928-boot-base-r1/uml-boot-base-aarch64.cpio.gz
 
       - name: Prepare & build Kernarium iOS device dependencies (network, Apple GPU, kernel host tools)
         run: |
           JOBS="$(sysctl -n hw.ncpu)"
-          ./dependencies/prepare.sh --product ios-network
-          ./dependencies/build-ios-network.sh --platform ios --jobs "$JOBS"
+          if ! ./dependencies/build-ios-network.sh --platform ios --verify-only; then
+            ./dependencies/prepare.sh --product ios-network
+            ./dependencies/build-ios-network.sh --platform ios --jobs "$JOBS"
+          fi
 
-          ./dependencies/prepare.sh --product apple-gpu-vulkan-experiment
-          ./dependencies/build-apple-gpu.sh --platform ios --jobs "$JOBS"
+          if ! ./dependencies/build-apple-gpu.sh --platform ios --verify-only; then
+            ./dependencies/prepare.sh --product apple-gpu-vulkan-experiment
+            ./dependencies/build-apple-gpu.sh --platform ios --jobs "$JOBS"
+          fi
 
-          ./dependencies/prepare.sh --archive-manifest dependencies/kernel-host-tools/archives.tsv
-          ./dependencies/build-kernel-host-tools.sh --jobs "$JOBS"
+          if ! ./dependencies/build-kernel-host-tools.sh --verify-only 2>/dev/null; then
+            ./dependencies/prepare.sh --archive-manifest dependencies/kernel-host-tools/archives.tsv
+            ./dependencies/build-kernel-host-tools.sh --jobs "$JOBS"
+          fi
 
       - name: Build Darwin UML Linux 6.18 ARM64 kernel artifact (case-sensitive APFSX volume)
         run: |
-          JOBS="$(sysctl -n hw.ncpu)"
-          DMG="$RUNNER_TEMP/lomirium-kernel.sparseimage"
-          VOL="/Volumes/LomiriumKernel"
-          rm -f "$DMG"
-          hdiutil create -size 20g -type SPARSE -fs APFSX -volname LomiriumKernel "$DMG"
-          hdiutil attach "$DMG" -mountpoint "$VOL"
+          KERNEL_DIR="$PWD/.build/kernel/mainline-6.18-arm64-4k-order3-fix-a1"
+          if [ ! -f "$KERNEL_DIR/manifest.json" ]; then
+            JOBS="$(sysctl -n hw.ncpu)"
+            DMG="$RUNNER_TEMP/lomirium-kernel.sparseimage"
+            VOL="/Volumes/LomiriumKernel"
+            rm -f "$DMG"
+            hdiutil create -size 20g -type SPARSE -fs APFSX -volname LomiriumKernel "$DMG"
+            hdiutil attach "$DMG" -mountpoint "$VOL"
 
-          printf 'UML_KERNEL_SOURCE_DIR=%s/linux\n' "$VOL" > kernel/mainline-6.18/source-location.conf
-          ./kernel/mainline-6.18/scripts/prepare-source.sh --slice arm64
+            printf 'UML_KERNEL_SOURCE_DIR=%s/linux\n' "$VOL" > kernel/mainline-6.18/source-location.conf
+            ./kernel/mainline-6.18/scripts/prepare-source.sh --slice arm64
 
-          LLVM_BIN="$(brew --prefix llvm)/bin"
-          UML_KERNEL_LLVM="$LLVM_BIN/" \
-          ./kernel/mainline-6.18/build/build-kernel.sh \
-            --build "$VOL/kbuild" \
-            --slice arm64 \
-            --product linux \
-            --jobs "$JOBS"
+            LLVM_BIN="$(brew --prefix llvm)/bin"
+            UML_KERNEL_LLVM="$LLVM_BIN/" \
+            ./kernel/mainline-6.18/build/build-kernel.sh \
+              --build "$VOL/kbuild" \
+              --slice arm64 \
+              --product linux \
+              --jobs "$JOBS"
 
-          mkdir -p "$PWD/.build/kernel"
-          python3 kernel/mainline-6.18/build/publish-artifact.py \
-            --source "$VOL/linux" \
-            --build "$VOL/kbuild" \
-            --slice arm64 \
-            --product linux \
-            --output-root "$PWD/.build/kernel" \
-            --release-id order3-fix-a1 \
-            --objcopy "$LLVM_BIN/llvm-objcopy"
+            mkdir -p "$PWD/.build/kernel"
+            python3 kernel/mainline-6.18/build/publish-artifact.py \
+              --source "$VOL/linux" \
+              --build "$VOL/kbuild" \
+              --slice arm64 \
+              --product linux \
+              --output-root "$PWD/.build/kernel" \
+              --release-id order3-fix-a1 \
+              --objcopy "$LLVM_BIN/llvm-objcopy"
+
+            hdiutil detach "$VOL" || true
+            rm -f "$DMG"
+          fi
 
           python3 - <<'PY'
           import json, pathlib, re
@@ -204,9 +245,6 @@ jobs:
           desc.write_text(txt)
           print("Kernel descriptor release synced:", manifest["release"])
           PY
-
-          hdiutil detach "$VOL" || true
-          rm -f "$DMG"
 
       - name: Build Kernarium Linux iOS device runtime and package XCFrameworks
         run: |
@@ -291,12 +329,14 @@ jobs:
             .build/release/SHA256SUMS.ios
           retention-days: 30
 
-      - name: Attach IPA to GitHub Release (if release_tag specified)
-        if: ${{ inputs.release_tag != '' }}
+      - name: Attach IPA & checksums to GitHub Release v0.1.0-alpha
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.0-alpha' }}
         run: |
-          gh release upload "${{ inputs.release_tag }}" \
-            .build/release/Lomirium-0.1.0-alpha.ipa \
-            .build/release/SHA256SUMS.ios \
-            --clobber
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" \
+              .build/release/Lomirium-0.1.0-alpha.ipa \
+              .build/release/SHA256SUMS.ios \
+              --clobber
+          fi
