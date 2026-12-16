@@ -58,3 +58,14 @@ if [ -r /run/toucharium-graphics.env ]; then
     . /run/toucharium-graphics.env
     set +a
 fi"""))
+
+# Route only the two affected desktop launchers through the native client
+# platform, including Morph's window actions and URL arguments.
+for name in ("lomiri-system-settings", "morph-browser"):
+    desktop = root / "usr/share/applications" / (name + ".desktop")
+    original = desktop.read_text()
+    old = "Exec=" + name
+    launcher = "Exec=/usr/libexec/lomirium-launch-qt-app " + name
+    if old not in original and launcher not in original:
+        raise SystemExit(f"Review changed launcher: {desktop}")
+    desktop.write_text(original.replace(old, launcher))

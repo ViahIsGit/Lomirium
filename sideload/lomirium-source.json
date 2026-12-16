@@ -1,7 +1,7 @@
 {
   "name": "Lomirium by DKLabs",
   "subtitle": "Ubuntu Touch on iOS. Free and open source.",
-  "description": "Official open-source distribution feed for Lomirium (Horizon — 0.1.0 Alpha Experimental Build) by DKLabs, running real ARM64 Ubuntu Touch (Mir + Lomiri) locally and offline on iOS via the Kernarium User-Mode Linux runtime.",
+  "description": "Official distribution feed for Lomirium OS by DKLabs, running ARM64 Ubuntu Touch with Mir and Lomiri on the Kernarium runtime.",
   "identifier": "space.dksocial.lomirium.source",
   "sourceURL": "https://raw.githubusercontent.com/ViahIsGit/Lomirium/main/sideload/lomirium-source.json",
   "website": "https://github.com/ViahIsGit/Lomirium",
@@ -13,11 +13,20 @@
       "bundleIdentifier": "space.dksocial.lomirium",
       "developerName": "DKLabs",
       "subtitle": "Ubuntu Touch on iOS. Free and open source.",
-      "localizedDescription": "Experimental Alpha: Run real ARM64 Ubuntu Touch (Lomirium OS 0.1.0 Alpha — Horizon) with systemd, D-Bus, Mir, and Lomiri locally on iOS without jailbreak or LiveContainer. Uses the GPL-2.0-or-later Kernarium runtime, optional JIT (including StikDebug when authorized), and versioned offline EROFS rootfs downloads. Graphical output is experimental and pending physical iPhone validation.",
+      "localizedDescription": "Lomirium runs ARM64 Ubuntu Touch locally with Mir, Lomiri and optional JIT. The interpreter is available by default.",
       "iconURL": "https://raw.githubusercontent.com/ViahIsGit/Lomirium/main/sideload/lomirium.png",
       "tintColor": "#8B5CF6",
       "category": "utilities",
       "versions": [
+        {
+          "version": "0.1.1",
+          "buildVersion": "3",
+          "date": "2026-12-16",
+          "localizedDescription": "Horizon Hotfix build 3 adds VirGL validation, a shared shader cache and compatibility with external providers that implement the Kernarium JIT protocol.",
+          "downloadURL": "https://github.com/ViahIsGit/Lomirium/releases/download/v0.1.1-alpha/Lomirium-0.1.1-alpha.ipa",
+          "size": 26853947,
+          "minOSVersion": "26.0"
+        },
         {
           "version": "0.1.0-alpha",
           "buildVersion": "1",
@@ -41,6 +50,15 @@
     }
   ],
   "news": [
+    {
+      "title": "Lomirium 0.1.1 Alpha — Horizon Hotfix",
+      "identifier": "lomirium-0.1.1-alpha-horizon",
+      "caption": "Horizon Hotfix build 3 adds VirGL validation, a shared shader cache and compatibility with external providers that implement the Kernarium JIT protocol.",
+      "date": "2026-12-16",
+      "tintColor": "#8B5CF6",
+      "appID": "space.dksocial.lomirium",
+      "url": "https://github.com/ViahIsGit/Lomirium/releases/tag/v0.1.1-alpha"
+    },
     {
       "title": "Lomirium 0.1.0 Alpha (Horizon — Experimental)",
       "identifier": "lomirium-0.1.0-alpha-horizon",

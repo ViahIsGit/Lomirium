@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Lomirium — Ubuntu Touch on iOS. Free and open source.</strong><br/>
-  Versão <code>0.1.1-alpha</code> (Codename: <strong>Horizon</strong>) · Build Experimental · Mantido pela <strong>DKLabs</strong><br/>
+  Versão <code>0.1.2-alpha</code> (Codename: <strong>Horizon</strong>) · Build Experimental · Mantido pela <strong>DKLabs</strong><br/>
   Bundle ID: <code>space.dksocial.lomirium</code> · Hostname: <code>lomirium</code> · Licença: <code>GPL-2.0-or-later</code>
 </p>
 
@@ -20,20 +20,22 @@
   <a href="CHECKPOINT.md">Checkpoint</a>
 </p>
 
-## 0.1.1 Alpha — Horizon Hotfix
+## 0.1.2 Alpha — Horizon Hotfix
 
-Instale o IPA build 3 e use a EROFS da mesma release. O Bundle ID continua `space.dksocial.lomirium`. Faça backup com o Ubuntu desligado e importe a nova EROFS para manter o disco de dados. [Downloads da release](https://github.com/ViahIsGit/Lomirium/releases/tag/v0.1.1-alpha)
+Instale o IPA build 4 e use a EROFS da mesma release. O Bundle ID continua `space.dksocial.lomirium`. Faça backup com o Ubuntu desligado e importe a nova EROFS para manter o disco de dados. [Downloads da release](https://github.com/ViahIsGit/Lomirium/releases/tag/v0.1.2-alpha)
 
 - **Gráficos.** Selecione **Automatic (VirGL + fallback)**. O Ubuntu testa o VirtIO GPU pelo DRM, desenha via EGL e GBM e seleciona VirGL quando a renderização funciona. O iPhone usa o caminho Metal do Kernarium. A interface pode usar llvmpipe se a GPU falhar. **Developer Tools → Graphics** mostra o resultado da sondagem.
 - **Desempenho.** Em modo adaptativo, o interpretador e o renderizador por software usam até 65% da escala nativa. O modo **Native Screen** continua disponível. O cache de shaders do Andarium foi ativado no Lomirium.
 - **JIT.** Com a VM desligada, abra **Settings → JIT & Execution Engine → Connect External JIT Provider**. Conecte ao processo indicado um provedor que implemente o protocolo de memória executável do Kernarium e volte ao app. Aguarde **JIT Ready**. O StikDebug tem atalho próprio. Provedores que só anexam ou se desconectam sem preparar a região precisam de integração adicional. O interpretador continua sendo o caminho padrão.
-- **Rede e identidade.** O Ubuntu recebe IP e DNS por DHCP na Ethernet virtual usando a conexão ativa do iPhone, que pode incluir dados móveis. O Launcher, a tela Sobre e o splash usam a marca Horizon do app.
+- **Rede.** O NetworkManager configura o IP e o DNS por DHCP na Ethernet virtual. O Ubuntu usa a conexão ativa do iPhone, incluindo Wi-Fi. A atualização migra o resolvedor local inválido das imagens antigas e preserva configurações manuais.
+- **Apps.** O Morph Browser e os Ajustes do Ubuntu Touch iniciam no Wayland do Lomiri. A imagem inclui Galculator, Mousepad, Ristretto e Xarchiver para cálculos, texto, imagens e arquivos compactados.
+- **Identidade.** O Launcher, a tela Sobre e o splash usam a marca Horizon do Lomirium.
 
 [Relatório técnico e validação](HORIZON-HOTFIX.md). As tabelas históricas abaixo incluem resultados da versão anterior.
 ---
 
 > [!WARNING]
-> **Build Experimental Alpha**: O boot do kernel Linux ARM64, montagem EROFS + overlay ext4 persistente, `systemd`, `D-Bus`, `LightDM`, **Mir** (`lomiri-system-compositor` em modo `540x960` sobre Mesa EGL 1.5 / LLVMpipe) e o branding persistente do **Lomirium OS** foram verificados via console serial em QEMU ARM64. **A saída gráfica do Lomiri ainda NÃO foi validada visualmente em QEMU nem em dispositivos iOS físicos.** O projeto encontra-se em fase alpha experimental para testes em hardware iOS compatível.
+> Esta é uma versão alpha. O IPA do Actions precisa de assinatura compatível para instalar no iPhone. Os resultados em QEMU e a validação pendente em hardware estão no [relatório técnico](HORIZON-HOTFIX.md).
 
 ## Visão Geral
 
@@ -82,7 +84,7 @@ A marca **Horizon** representa as três camadas arquiteturais do sistema (runtim
 
 O sistema convidado recebe uma camada de identidade aplicada de forma idempotente via [`apply-branding.sh`](tools/rootfs/toucharium/apply-branding.sh):
 
-* **Nome de exibição**: `Lomirium OS` · **Versão**: `0.1.1 Alpha` · **Codename**: `Horizon` · **Hostname**: `lomirium`
+* **Nome de exibição**: `Lomirium OS` · **Versão**: `0.1.2 Alpha` · **Codename**: `Horizon` · **Hostname**: `lomirium`
 * **Tema padrão**: Escuro (`SuruDark` / `prefer-dark`) com cor de destaque roxa (`#8B5CF6`) e wallpaper exclusivo OLED `3200×3200` (`/usr/share/backgrounds/lomirium-horizon-oled.png`)
 * **Splash e Launcher**: tema Plymouth `lomirium`, logo monocromática Horizon no launcher e banners About co-branded
 * **Comportamento seguro**: aplicado automaticamente para novas contas de usuário, totalmente funcional offline, permite que o usuário troque o wallpaper e preferências sem ser sobrescrito em atualizações, e preserva integralmente `ID=ubuntu`, `ID_LIKE=debian` e `VERSION_CODENAME=noble` para total compatibilidade com APT/Ubuntu/UBports.
@@ -146,6 +148,6 @@ O projeto preserva integralmente os avisos de copyright e baseia-se nos seguinte
 ---
 
 <p align="center">
-  <strong>Lomirium 0.1.1 Alpha — Horizon Hotfix</strong><br/>
+  <strong>Lomirium 0.1.2 Alpha — Horizon Hotfix</strong><br/>
   Made by DKLabs · Powered by open source.
 </p>

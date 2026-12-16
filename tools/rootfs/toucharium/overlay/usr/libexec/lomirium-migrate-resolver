@@ -1,0 +1,22 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+set -eu
+
+# The optional path lets tests exercise the same migration on a fixture.
+resolver=${1:-/etc/resolv.conf}
+target=/run/NetworkManager/resolv.conf
+if [ -L "$resolver" ]; then
+    case "$(readlink "$resolver")" in
+        /run/systemd/resolve/*|../run/systemd/resolve/*) ;;
+        *) exit 0 ;;
+    esac
+elif [ -e "$resolver" ]; then
+    # Older images accidentally carried the build host's stub resolver.
+    # Leave any static non-stub servers alone.
+    grep -q 'systemd-resolved.service' "$resolver" || exit 0
+    awk '$1=="nameserver" {
+        if ($2=="127.0.0.53") stub=1
+        else other=1
+    } END {exit !(stub && !other)}' "$resolver" || exit 0
+fi
+ln -sfn "$target" "$resolver"

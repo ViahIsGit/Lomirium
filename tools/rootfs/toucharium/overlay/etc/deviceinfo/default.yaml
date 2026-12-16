@@ -2,7 +2,7 @@
 defaults:
   default:
     Name: lomirium
-    PrettyName: "Lomirium OS 0.1.1 Alpha (Horizon Hotfix)"
+    PrettyName: "Lomirium OS 0.1.2 Alpha (Horizon Hotfix)"
     DeviceType: phone
     GridUnit: 16
     WebkitDpr: 2.0

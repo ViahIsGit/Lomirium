@@ -1,6 +1,14 @@
-# Lomirium 0.1.1 Alpha — Horizon Hotfix
+# Lomirium 0.1.2 Alpha — Horizon Hotfix
 
 DKLabs · Ubuntu Touch 24.04-2.x ARM64 · Kernarium 66be6aed · Bundle ID space.dksocial.lomirium
+
+## Build 4 e rede
+
+A inspeção da EROFS publicada na build 3 encontrou `nameserver 127.0.0.53` em `/etc/resolv.conf`. O script copiava o arquivo do host para baixar pacotes durante o build. O Ubuntu convidado não tinha um serviço escutando nesse endereço. A interface VirtIO recebia endereço e rota por DHCP e as consultas de nomes falhavam.
+
+A nova imagem aponta `/etc/resolv.conf` para a configuração que o NetworkManager gera em `/run`. O serviço migra os links de systemd-resolved e o arquivo antigo de DNS que traz apenas o stub do build. Preserva servidores configurados manualmente. A rede virtual usa a conexão ativa do iPhone.
+
+O Morph Browser usa Qt 6 e os Ajustes usam Qt 5. Os dois recebem a plataforma cliente Wayland e Mesa EGL pelos seus launchers. A mudança mantém o QtMir da sessão e o sandbox do WebEngine. A imagem inclui Galculator, Mousepad, Ristretto e Xarchiver por APT.
 
 ## Diagnóstico
 

@@ -15,7 +15,7 @@ on:
         required: false
       release_tag:
         description: "GitHub Release tag to attach RootFS assets"
-        default: "v0.1.1-alpha"
+        default: "v0.1.2-alpha"
         required: false
 
 permissions:
@@ -30,10 +30,10 @@ jobs:
       - name: Checkout Lomirium
         uses: actions/checkout@v4
 
-      - name: Validate iOS project C-ABI symbols and boot ramdisk tests
+      - name: Validate iOS project C-ABI symbols and run boot and resolver tests
         run: |
           python3 tools/rootfs/toucharium/validate-ios-project.py
-          python3 -m unittest tests/tooling/rootfs/test_boot_ramdisk_persist.py -v
+          python3 -m unittest -v tests/tooling/rootfs/test_boot_ramdisk_persist.py tests/tooling/rootfs/test_lomirium_resolver.py
 
       - name: Install native ARM64 RootFS build tools
         run: |
@@ -58,7 +58,7 @@ jobs:
 
       - name: Generate manifest for this image
         env:
-          RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.1-alpha' }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.2-alpha' }}
         run: |
           python3 - <<'PY'
           import copy, datetime, hashlib, json, os, pathlib
@@ -92,7 +92,7 @@ jobs:
           rel["erofsURL"] = f"{base_url}/{erofs.name}"
           rel["lomiriumVersion"] = version
           rel["displayName"] = f"Lomirium OS {version.replace('-alpha', ' Alpha')} — Horizon Hotfix"
-          rel["notes"] = "ARM64 Ubuntu Touch 24.04-2.x with Lomiri, VirGL probing, llvmpipe fallback and Horizon branding."
+          rel["notes"] = "ARM64 Ubuntu Touch 24.04-2.x with Lomiri, VirGL probing, llvmpipe fallback, DHCP DNS, native Wayland apps and Horizon branding."
           if "tarZst" in rel:
               rel["tarZst"]["url"] = f"{base_url}/{tarzst.name}"
           rel["sizeBytes"] = erofs_size
@@ -123,7 +123,7 @@ jobs:
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.1-alpha' }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.2-alpha' }}
         run: |
           target="$(gh release view "$RELEASE_TAG" --json isDraft,targetCommitish \
             --jq 'select(.isDraft).targetCommitish' 2>/dev/null || true)"

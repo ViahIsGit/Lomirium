@@ -167,7 +167,7 @@ def _handle_ping() -> dict[str, Any]:
         "ok": True,
         "pong": True,
         "agent": "toucharium-agent",
-        "version": "0.1.1-alpha",
+        "version": "0.1.2-alpha",
         "codename": "Horizon",
         "os": os_release.get("PRETTY_NAME", "Ubuntu Touch 24.04-2.x"),
         "kernel": platform.release(),

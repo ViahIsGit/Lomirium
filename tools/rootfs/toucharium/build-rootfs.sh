@@ -163,7 +163,7 @@ EOF
 chmod 0755 "$ROOTFS/usr/sbin/policy-rc.d"
 
 # Ensure DNS works inside chroot
-cp -f /etc/resolv.conf "$ROOTFS/etc/resolv.conf"
+cp --remove-destination /etc/resolv.conf "$ROOTFS/etc/resolv.conf"
 
 if [ "$IS_ROOT" -eq 1 ]; then
     mount -t proc proc "$ROOTFS/proc" && MOUNTS+=("$ROOTFS/proc")
@@ -277,6 +277,7 @@ TOUCHARIUM_UT_PKGS=(
     lightdm
     openssh-client
     libinput-tools evtest
+    galculator mousepad ristretto xarchiver
     nano less procps psmisc lsof strace
 )
 
@@ -412,7 +413,7 @@ rsync -aK "$SCRIPT_DIR/overlay/" "$ROOTFS/"
 python3 "$SCRIPT_DIR/patch-session.py" "$ROOTFS"
 chmod 0755 "$ROOTFS/usr/local/bin/toucharium-agent" "$ROOTFS/usr/local/libexec/toucharium-device-init"
 
-# Apply persistent Lomirium OS branding (Horizon — 0.1.1 Alpha by DKLabs)
+# Apply persistent Lomirium OS branding (Horizon — 0.1.2 Alpha by DKLabs)
 bash "$SCRIPT_DIR/apply-branding.sh" --root "$ROOTFS"
 
 # Build and install Mir GBM compatibility shim (GPL-2.0-or-later)
@@ -498,7 +499,7 @@ out_dir = pathlib.Path(sys.argv[2])
 out_dir.mkdir(parents=True, exist_ok=True)
 
 BASE = "https://open-store.io/api/v4/apps"
-UA = {"User-Agent": "Lomirium-RootFS-Builder/0.1.1-alpha"}
+UA = {"User-Agent": "Lomirium-RootFS-Builder/0.1.2-alpha"}
 for app_id in [c.strip() for c in clicks_list if c.strip() and not c.startswith("#")]:
     try:
         req = urllib.request.Request(f"{BASE}/{app_id}", headers=UA)
@@ -575,6 +576,10 @@ rm -f "$ROOTFS/etc/machine-id"
 chmod 0444 "$ROOTFS/etc/machine-id"
 mkdir -p "$ROOTFS/var/lib/dbus"
 ln -sf /etc/machine-id "$ROOTFS/var/lib/dbus/machine-id"
+
+# Discard the host resolver copied for chroot downloads. At boot, DHCP
+# supplies the servers to NetworkManager over the virtual Ethernet interface.
+ln -sfn /run/NetworkManager/resolv.conf "$ROOTFS/etc/resolv.conf"
 
 # Append Lomirium image build provenance while preserving branding identity fields
 touch "$ROOTFS/etc/lomirium-release"

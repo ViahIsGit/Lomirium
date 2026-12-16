@@ -2,6 +2,13 @@
 
 All notable changes to **Lomirium** by DKLabs are documented in this file.
 
+## [0.1.2-alpha] — Horizon Hotfix
+
+- Use the DNS servers learned from virtual Ethernet DHCP. Migrate the old build-host stub resolver on existing data disks and preserve manual DNS settings.
+- Launch Morph Browser and Ubuntu Touch System Settings through Lomiri’s Wayland server with Mesa EGL.
+- Bundle Galculator, Mousepad, Ristretto and Xarchiver in the ARM64 Ubuntu Touch image.
+- Publish IPA build 4 and a matching EROFS. Preserve the existing bundle ID and data disk.
+
 ## [0.1.1-alpha] — Horizon Hotfix
 
 ### Build 3

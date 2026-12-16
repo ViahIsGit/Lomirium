@@ -1,4 +1,4 @@
-# Building Lomirium (`0.1.1-alpha` — Horizon)
+# Building Lomirium (`0.1.2-alpha` — Horizon)
 
 **Lomirium** (`space.dksocial.lomirium`, maintained by DKLabs) is a free and open-source iOS ARM64 application that runs real Ubuntu Touch (`24.04-2.x`, Mir + Lomiri) locally using the GPL-2.0-or-later Kernarium runtime.
 
@@ -101,7 +101,7 @@ python3 tools/rootfs/toucharium/test-qemu-boot.py \
      CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
    mkdir -p .build/ipa/Payload
    cp -R .build/Lomirium.xcarchive/Products/Applications/Lomirium.app .build/ipa/Payload/
-   (cd .build/ipa && zip -qry ../Lomirium-0.1.1-alpha-unsigned.ipa Payload)
+   (cd .build/ipa && zip -qry ../Lomirium-0.1.2-alpha-unsigned.ipa Payload)
    ```
    Unsigned IPAs are **not directly installable** until signed with AltStore, SideStore, Sideloadly, or your own Apple Developer certificate.
 

@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Lomirium — Ubuntu Touch on iOS. Free and open source.</strong><br/>
-  <code>0.1.1-alpha</code> (Codename: <strong>Horizon</strong>) · Experimental Build · Maintained by <strong>DKLabs</strong><br/>
+  <code>0.1.2-alpha</code> (Codename: <strong>Horizon</strong>) · Experimental Build · Maintained by <strong>DKLabs</strong><br/>
   Bundle ID: <code>space.dksocial.lomirium</code> · License: <code>GPL-2.0-or-later</code>
 </p>
 
@@ -18,20 +18,22 @@
   <a href="CHECKPOINT.md">Checkpoint</a>
 </p>
 
-## 0.1.1 Alpha — Horizon Hotfix
+## 0.1.2 Alpha — Horizon Hotfix
 
-Use IPA build 3 with the EROFS from the same release. The bundle ID is `space.dksocial.lomirium`. Back up the stopped guest and import the new EROFS to keep the user disk. [Release downloads](https://github.com/ViahIsGit/Lomirium/releases/tag/v0.1.1-alpha)
+Use IPA build 4 with the EROFS from the same release. The bundle ID is `space.dksocial.lomirium`. Back up the stopped guest and import the new EROFS to keep the user disk. [Release downloads](https://github.com/ViahIsGit/Lomirium/releases/tag/v0.1.2-alpha)
 
 - **Graphics.** Automatic probes VirtIO GPU through DRM and renders and swaps a GBM/EGL surface before choosing VirGL. On iPhone the shared Kernarium renderer uses Zink and KosmicKrisp over Metal. The guest can fall back to llvmpipe. Developer Tools displays the probe result.
 - **Performance.** Adaptive resolution uses up to 65% of the native scale with the interpreter or software rendering. Native resolution remains available. Lomirium enables the same host shader cache used by Andarium.
 - **JIT.** In **Settings → JIT & Execution Engine**, choose **Connect External JIT Provider** while the VM is stopped. Attach a provider that implements Kernarium’s executable-memory protocol to the displayed process and return to Lomirium. Wait for **JIT Ready**. StikDebug has a convenience button. Providers that only attach or detach require further integration. The interpreter remains the default.
-- **Networking and branding.** DHCP configures virtual Ethernet over the iPhone’s active route. The Launcher, About screen and Plymouth splash use the Horizon app mark.
+- **Networking.** NetworkManager configures IP and DNS over virtual Ethernet using DHCP. Ubuntu uses the iPhone’s active connection, including Wi-Fi. The upgrade migrates the invalid resolver from older images and preserves manually configured DNS.
+- **Apps.** Morph Browser and Ubuntu Touch System Settings use Lomiri’s Wayland socket. The image includes Galculator, Mousepad, Ristretto and Xarchiver for calculations, text, images and archives.
+- **Branding.** The Launcher, About screen and Plymouth splash use the Horizon app mark.
 
 [Technical report and validation](HORIZON-HOTFIX.md). Older results below refer to the previous build.
 ---
 
 > [!WARNING]
-> **Experimental Alpha Build**: ARM64 Linux kernel boot, persistent EROFS + ext4 overlay, systemd, D-Bus, LightDM, Mir (`lomiri-system-compositor` `540x960` on Mesa EGL 1.5 / LLVMpipe), and persistent Lomirium OS branding have been verified via serial console in QEMU ARM64. **Graphical Lomiri rendering has NOT yet been validated visually on QEMU or physical iOS hardware.**
+> This is an alpha build. The Actions IPA needs compatible signing before installation on an iPhone. See the [technical report](HORIZON-HOTFIX.md) for the QEMU results and remaining device checks.
 
 ## Overview
 

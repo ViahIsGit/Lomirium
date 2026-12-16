@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+set -eu
+case "${1:-}" in
+    morph-browser|lomiri-system-settings) app=$1; shift ;;
+    *) exit 64 ;;
+esac
+
+# Qt 5 Settings and Qt 6 WebEngine both have native Wayland clients in this
+# image. Keep mirserver reserved for the shell and keep Chromium sandboxed.
+export QT_QPA_PLATFORM=wayland
+export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"
+export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+exec "/usr/bin/$app" "$@"

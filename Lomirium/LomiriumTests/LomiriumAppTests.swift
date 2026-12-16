@@ -11,7 +11,7 @@ final class LomiriumAppTests: XCTestCase {
         XCTAssertEqual(LomiriumIdentity.appName, "Lomirium")
         XCTAssertEqual(LomiriumIdentity.developer, "DKLabs")
         XCTAssertEqual(LomiriumIdentity.bundleIdentifier, "space.dksocial.lomirium")
-        XCTAssertEqual(LomiriumIdentity.version, "0.1.0-alpha")
+        XCTAssertEqual(LomiriumIdentity.version, "0.1.2-alpha")
         XCTAssertEqual(LomiriumIdentity.codename, "Horizon")
         XCTAssertEqual(LomiriumIdentity.guestAgentVsockPort, 5600)
     }
@@ -41,7 +41,7 @@ final class LomiriumAppTests: XCTestCase {
         let reportURL = try XCTUnwrap(controller.exportDiagnosticsReportURL())
         let contents = try String(contentsOf: reportURL, encoding: .utf8)
         XCTAssertTrue(contents.contains("Lomirium Diagnostics Report"))
-        XCTAssertTrue(contents.contains("0.1.0-alpha"))
+        XCTAssertTrue(contents.contains(LomiriumIdentity.version))
         XCTAssertTrue(contents.contains("Linux version 6.18.60-kernarium"))
     }
 }

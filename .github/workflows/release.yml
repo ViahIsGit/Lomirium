@@ -11,7 +11,7 @@ on:
     inputs:
       version:
         description: "Release version label"
-        default: "0.1.1-alpha"
+        default: "0.1.2-alpha"
         required: true
 
 permissions:
