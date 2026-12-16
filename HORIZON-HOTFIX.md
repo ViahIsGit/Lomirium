@@ -33,3 +33,13 @@ Na execução seguinte, o servidor aninhado registrou QMirServer - Mir failed to
 Na compilação ARM64 59ab05 de QtMir, MirServerThread::waitForMirStartup seleciona 10 segundos ou 100 segundos sob instrumentação. O helper lomirium-qtmir-startup escolhe o prazo já existente de 100 segundos para o convidado emulado. Verifica o SHA-256 de toda a biblioteca e a instrução original antes de gerar uma cópia em /run. Não altera a biblioteca do APT. Uma atualização desconhecida conserva o comportamento do fornecedor. O processo ainda precisa confirmar prontidão. O limite do serviço e os detectores do RCU permanecem intactos.
 
 O journal registrou NoReply em ofono-setup apesar de o modem estar desativado. Os serviços de configuração e indicador de telefonia agora verificam se o oFono está ativo. As interfaces de rede virtuais continuam independentes.
+
+## Build 3 e desempenho
+
+O Lomirium usa o caminho gráfico do Kernarium compartilhado com Andarium. No iPhone, o Linux usa Mesa e VirGL sobre VirtIO GPU. O host traduz os comandos em Metal usando Zink e KosmicKrisp. Ativamos o cache compartilhado de shaders antes de carregar o runtime.
+
+O seletor consulta a capacidade 3D via DRM, abre uma superfície GBM, limpa um pixel em GLES, verifica o valor lido e confirma a troca de buffers. O diagnóstico mostra o nome do renderizador ou o motivo da seleção de llvmpipe. Com interpretador ou software forçado, a escala adaptativa nominal cai para 65% da dimensão nativa. Em 1179 × 2556 isso reduz a área renderizada para cerca de 42%.
+
+O novo fluxo de JIT permite usar qualquer provedor que implemente a preparação de memória do Kernarium e tenha permissão de depuração para o processo. A opção de conectar um provedor espera por até 90 segundos. O loader valida a região para a configuração real da VM. O StikDebug é um atalho para o mesmo fluxo. A preparação real com cada provedor exige teste físico e assinatura compatível.
+
+O usuário relatou que a versão anterior abriu o Lomiri no iPhone e apresentou lentidão. Em QEMU ARM64, o novo probe passou com `virgl (LLVMPIPE)` via Xvfb e selecionou llvmpipe com VirtIO 2D. O renderizador do host de testes era llvmpipe. A latência e o backend Metal precisam ser medidos no iPhone.

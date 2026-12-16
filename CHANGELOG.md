@@ -4,6 +4,15 @@ All notable changes to **Lomirium** by DKLabs are documented in this file.
 
 ## [0.1.1-alpha] — Horizon Hotfix
 
+### Build 3
+
+- Verify VirGL with a GBM/EGL render and buffer swap on the VirtIO GPU. Keep software rendering available.
+- Reuse Andarium’s shader cache configuration and lower the adaptive resolution when CPU rendering or emulation is expensive.
+- Add a provider-neutral JIT connection workflow. Retain the StikDebug shortcut.
+- Use the Horizon app emblem for the Launcher, System Settings and the Plymouth splash.
+
+### Startup and recovery
+
 - Select Mesa EGL in the system compositor and nested Mir session. Reserve TLS for Android compatibility probes in the user session.
 - Bound virtual input retries and retain native pointer handling for QEMU tablets.
 - Protect existing overlays, isolate ephemeral storage and request a clean systemd shutdown.

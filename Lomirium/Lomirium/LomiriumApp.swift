@@ -10,6 +10,7 @@ struct LomiriumApp: App {
 
     init() {
         MetalShaderCache.removeIfBloatedBeforeFirstUse()
+        MesaShaderCache.configureBeforeFirstUse()
         _controller = State(initialValue: LomiriumRuntimeController())
     }
 

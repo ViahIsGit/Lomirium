@@ -280,7 +280,7 @@ struct HomeView: View {
             metricTile(
                 icon: "display",
                 title: "Graphics",
-                value: cfg.graphicsBackend.forcesSoftwareRender ? "LLVMpipe" : "Metal + Fallback",
+                value: cfg.graphicsBackend.forcesSoftwareRender ? "llvmpipe" : "VirGL + fallback",
                 accent: LomiriumTheme.accentPurple
             )
             metricTile(
@@ -358,29 +358,9 @@ struct HomeView: View {
                 .foregroundStyle(LomiriumTheme.textSecondary)
 
             HStack(spacing: 10) {
-                if controller.isStikDebugInstalled && !controller.jitStatus.isJITActiveForNextBoot {
-                    Button("Enable JIT via StikDebug") {
-                        controller.openStikDebugForJIT()
-                    }
-                    .font(.caption.weight(.semibold))
-                    .buttonStyle(.borderedProminent)
-                    .tint(LomiriumTheme.accentOrange)
-                }
-
-                if controller.jitStatus == .debuggerAttached {
-                    Button("Bless JIT Memory") {
-                        Task { await controller.prepareJITIfAttached() }
-                    }
-                    .font(.caption.weight(.semibold))
-                    .buttonStyle(.borderedProminent)
-                    .tint(LomiriumTheme.accentPurple)
-                }
-
-                Button("Check Status") {
-                    controller.refreshJITStatus()
-                }
-                .font(.caption)
-                .buttonStyle(.bordered)
+                Button("JIT Settings") { controller.presentSheet(.settings) }
+                    .font(.caption)
+                    .buttonStyle(.bordered)
             }
         }
         .padding(14)

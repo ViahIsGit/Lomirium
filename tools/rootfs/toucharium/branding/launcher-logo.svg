@@ -1,42 +1,46 @@
 <svg xmlns="http://www.w3.org/2000/svg"
-     width="1024"
-     height="1024"
+     width="256"
+     height="256"
      viewBox="0 0 512 512"
      role="img"
-     aria-label="Lomirium Horizon monochrome icon">
-  <title>Lomirium — Horizon (Monochrome)</title>
+     aria-label="Lomirium Horizon small icon">
+  <title>Lomirium — Horizon (Small)</title>
   <defs>
-    <mask id="sunCutout">
-      <rect width="512" height="512" fill="#FFFFFF"/>
-      <g id="horizon-mark"
-         transform="matrix(.94,-.32,.40,.71,256,183)"
-         fill="none"
-         stroke="#000000"
-         stroke-width="13"
-         stroke-linecap="round">
-        <path d="M-46 13 H46"/>
-        <path d="M-27 13 A27 27 0 0 1 27 13"/>
-      </g>
-    </mask>
+    <linearGradient id="baseS" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#6450A9"/>
+      <stop offset="1" stop-color="#30235C"/>
+    </linearGradient>
+    <linearGradient id="middleS" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#B09BF7"/>
+      <stop offset="1" stop-color="#7650D5"/>
+    </linearGradient>
+    <linearGradient id="topS" x1="0" y1="0" x2="0.8" y2="1">
+      <stop stop-color="#FFF4ED"/>
+      <stop offset="0.48" stop-color="#FFD0B9"/>
+      <stop offset="1" stop-color="#F7A08F"/>
+    </linearGradient>
   </defs>
-  <!-- Bottom slab: native runtime -->
-  <g id="runtime-layer" stroke-linejoin="round" fill="none" stroke="#FFFFFF" stroke-width="14">
-    <path d="M112 315 L229 389 Q246 399 265 389 L398 315" opacity="0.48" stroke-linecap="round"/>
-    <path d="M112 336 L225 409 Q244 421 265 411 L398 337" opacity="0.28" stroke-linecap="round"/>
+  <g id="runtime-layer" stroke-linejoin="round">
+    <path d="M106 312 L245 236 Q260 228 276 237 L404 308 Q418 316 402 329 L265 406 Q246 416 229 406 L106 331 Q90 321 106 312Z"
+          fill="url(#baseS)"/>
   </g>
-  <!-- Middle slab: guest Linux -->
-  <g id="linux-layer" stroke-linejoin="round" fill="none" stroke="#FFFFFF" stroke-width="15">
-    <path d="M112 256 L229 329 Q246 339 265 329 L398 255" opacity="0.78" stroke-linecap="round"/>
+  <g id="linux-layer" stroke-linejoin="round">
+    <path d="M106 244 L245 168 Q260 160 276 169 L404 240 Q418 248 402 261 L265 338 Q246 348 229 338 L106 263 Q90 253 106 244Z"
+          fill="url(#middleS)"/>
   </g>
-  <!-- Top slab: Ubuntu Touch with masked Horizon rising-sun cutout -->
-  <g id="touch-layer" stroke-linejoin="round" mask="url(#sunCutout)">
-    <path d="M138 162 L321 105
-             Q338 100 349 115 L381 170
-             Q389 184 374 194 L190 261
-             Q171 267 159 250 L124 192
-             Q116 176 138 162 Z"
-          fill="#FFFFFF"
-          stroke="#FFFFFF"
+  <g id="touch-layer" stroke-linejoin="round">
+    <path d="M134 162 L322 102 Q340 96 352 114 L385 171 Q394 186 377 197 L189 266 Q168 273 155 254 L119 193 Q111 176 134 162 Z"
+          fill="url(#topS)"
+          stroke="#FFF5EF"
           stroke-width="4"/>
+    <g id="horizon-mark"
+       transform="matrix(.94,-.32,.40,.71,256,184)"
+       fill="none"
+       stroke="#542C59"
+       stroke-width="14"
+       stroke-linecap="round">
+      <path d="M-48 13 H48"/>
+      <path d="M-28 13 A28 28 0 0 1 28 13"/>
+    </g>
   </g>
 </svg>

@@ -22,10 +22,14 @@
 
 ## 0.1.1 Alpha — Horizon Hotfix
 
-A versão 0.1.1 está em teste. O aplicativo e a imagem mudaram. Com a máquina desligada, faça um backup antes de importar a nova EROFS. O perfil padrão usa duas vCPUs, até 3072 MiB e o interpretador. O Ubuntu recebe IP por DHCP via Ethernet virtual pela conexão ativa do iPhone, que pode incluir dados móveis.
+Instale o IPA build 3 e use a EROFS da mesma release. O Bundle ID continua `space.dksocial.lomirium`. Faça backup com o Ubuntu desligado e importe a nova EROFS para manter o disco de dados. [Downloads da release](https://github.com/ViahIsGit/Lomirium/releases/tag/v0.1.1-alpha)
 
-Consulte o [relatório do hotfix](HORIZON-HOTFIX.md) antes de instalar. Os resultados antigos abaixo são da 0.1.0. A presença do compositor ou do spinner não comprova uma sessão funcional.
+- **Gráficos.** Selecione **Automatic (VirGL + fallback)**. O Ubuntu testa o VirtIO GPU pelo DRM, desenha via EGL e GBM e seleciona VirGL quando a renderização funciona. O iPhone usa o caminho Metal do Kernarium. A interface pode usar llvmpipe se a GPU falhar. **Developer Tools → Graphics** mostra o resultado da sondagem.
+- **Desempenho.** Em modo adaptativo, o interpretador e o renderizador por software usam até 65% da escala nativa. O modo **Native Screen** continua disponível. O cache de shaders do Andarium foi ativado no Lomirium.
+- **JIT.** Com a VM desligada, abra **Settings → JIT & Execution Engine → Connect External JIT Provider**. Conecte ao processo indicado um provedor que implemente o protocolo de memória executável do Kernarium e volte ao app. Aguarde **JIT Ready**. O StikDebug tem atalho próprio. Provedores que só anexam ou se desconectam sem preparar a região precisam de integração adicional. O interpretador continua sendo o caminho padrão.
+- **Rede e identidade.** O Ubuntu recebe IP e DNS por DHCP na Ethernet virtual usando a conexão ativa do iPhone, que pode incluir dados móveis. O Launcher, a tela Sobre e o splash usam a marca Horizon do app.
 
+[Relatório técnico e validação](HORIZON-HOTFIX.md). As tabelas históricas abaixo incluem resultados da versão anterior.
 ---
 
 > [!WARNING]

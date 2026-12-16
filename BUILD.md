@@ -22,7 +22,7 @@
 ### Prerequisites (Ubuntu 24.04 x86_64 or arm64)
 ```bash
 sudo apt-get update
-sudo apt-get install -y \
+sudo apt-get install -y pkg-config libdrm-dev libgbm-dev libegl-dev libgles-dev \
   curl zstd erofs-utils qemu-user-static binfmt-support \
   gcc gcc-aarch64-linux-gnu libc6-dev-arm64-cross \
   librsvg2-bin libglib2.0-bin dconf-cli python3 python3-pil rsync
@@ -107,5 +107,10 @@ python3 tools/rootfs/toucharium/test-qemu-boot.py \
 
 ### GitHub Actions CI
 - [`.github/workflows/build-rootfs.yml`](.github/workflows/build-rootfs.yml) — Builds and checksums `Lomirium-RootFS-arm64.{tar.zst,erofs}` on `ubuntu-24.04-arm`. Push builds upload an EROFS candidate. Manual publication from main requires an existing release.
-- [`.github/workflows/build-ios.yml`](.github/workflows/build-ios.yml) — Validates project metadata and ABI references, builds the ARM64 boot base and device runtime, and produces signed IPA (when `APPLE_*` secrets exist) or unsigned IPA otherwise.
+- [`.github/workflows/build-ios.yml`](.github/workflows/build-ios.yml) — Runs the LomiriumCore tests, validates project metadata and ABI references, builds the ARM64 boot base and device runtime, and produces signed IPA (when `APPLE_*` secrets exist) or unsigned IPA otherwise.
 - [`.github/workflows/release.yml`](.github/workflows/release.yml) — Packages `Lomirium-Source.zip`, `SHA256SUMS`, manifest, and release assets.
+
+
+### JIT provider testing
+
+The app asks Kernarium to verify executable memory for the current RAM and vCPU configuration. A development or sideload signing profile must permit the provider to attach. The application accepts the runtime protocol through the external provider button. A compatible development launcher can set `LOMIRIUM_JIT_DEBUGGER=1` and turn on the app’s JIT preference to permit preparation at boot. An ordinary debugger attach is useful for debugging the app. It does not implement the memory preparation messages on its own.

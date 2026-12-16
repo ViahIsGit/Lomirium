@@ -210,7 +210,7 @@ struct SettingsView: View {
                     controller.saveConfiguration()
                 }
             )) {
-                ForEach(GraphicsBackendPreference.allCases) { backend in
+                ForEach(GraphicsBackendPreference.selectable) { backend in
                     Text(backend.title).tag(backend)
                 }
             }
@@ -429,33 +429,38 @@ struct SettingsView: View {
     // MARK: - 7. JIT
     private var jitSection: some View {
         Section {
-            LabeledContent("Current Status", value: controller.jitStatus.shortLabel)
-            Toggle("Use JIT When Blessed", isOn: Binding(
+            LabeledContent("Next Boot", value: controller.jitStatus.shortLabel)
+            Toggle("Use JIT When Available", isOn: Binding(
                 get: { controller.configuration.preferJITWhenAvailable },
                 set: {
                     controller.configuration.preferJITWhenAvailable = $0
                     controller.saveConfiguration()
                 }
             ))
-            if controller.isStikDebugInstalled {
-                Button("Attach via StikDebug") {
-                    controller.openStikDebugForJIT()
+            .disabled(controller.sessionState.isActive || controller.isPreparingJIT)
+
+            if !controller.sessionState.isActive {
+                if controller.isPreparingJIT {
+                    ProgressView("Preparing JIT memory…")
+                } else if controller.isWaitingForJITProvider {
+                    ProgressView("Waiting for a compatible JIT provider…")
+                    Button("Cancel", role: .cancel) { controller.cancelJITProviderWait() }
+                } else if !controller.jitStatus.isJITActiveForNextBoot,
+                          controller.jitStatus != .unsupported {
+                    Button("Connect External JIT Provider") {
+                        controller.waitForJITProvider()
+                    }
+                    if controller.isStikDebugInstalled {
+                        Button("Open StikDebug") { controller.openStikDebugForJIT() }
+                    }
+                    LabeledContent("Process ID", value: String(ProcessInfo.processInfo.processIdentifier))
                 }
-            } else {
-                LabeledContent("StikDebug", value: "Not Installed")
-            }
-            if controller.jitStatus == .debuggerAttached {
-                Button("Prepare JIT Executable Memory") {
-                    Task { await controller.prepareJITIfAttached() }
-                }
-            }
-            Button("Re-check JIT Availability") {
-                controller.refreshJITStatus()
             }
         } header: {
             Label("JIT & Execution Engine", systemImage: "bolt.shield")
         } footer: {
             Text(controller.jitStatus.explanation)
+            Text("External providers must handle Kernarium’s JIT memory requests. Attach your provider to this process and return to Lomirium.")
         }
     }
 

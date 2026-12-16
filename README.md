@@ -20,10 +20,14 @@
 
 ## 0.1.1 Alpha — Horizon Hotfix
 
-The 0.1.1 build is under test. Both the app and system image change. Back up the stopped guest before importing the new EROFS. The automatic profile uses two vCPUs, up to 3072 MiB and the interpreter. Ubuntu receives DHCP over virtual Ethernet through the iPhone’s active route, which may include cellular data.
+Use IPA build 3 with the EROFS from the same release. The bundle ID is `space.dksocial.lomirium`. Back up the stopped guest and import the new EROFS to keep the user disk. [Release downloads](https://github.com/ViahIsGit/Lomirium/releases/tag/v0.1.1-alpha)
 
-See the [hotfix report](HORIZON-HOTFIX.md) before installing. The older test results below refer to 0.1.0. A compositor or spinner alone does not establish a working session.
+- **Graphics.** Automatic probes VirtIO GPU through DRM and renders and swaps a GBM/EGL surface before choosing VirGL. On iPhone the shared Kernarium renderer uses Zink and KosmicKrisp over Metal. The guest can fall back to llvmpipe. Developer Tools displays the probe result.
+- **Performance.** Adaptive resolution uses up to 65% of the native scale with the interpreter or software rendering. Native resolution remains available. Lomirium enables the same host shader cache used by Andarium.
+- **JIT.** In **Settings → JIT & Execution Engine**, choose **Connect External JIT Provider** while the VM is stopped. Attach a provider that implements Kernarium’s executable-memory protocol to the displayed process and return to Lomirium. Wait for **JIT Ready**. StikDebug has a convenience button. Providers that only attach or detach require further integration. The interpreter remains the default.
+- **Networking and branding.** DHCP configures virtual Ethernet over the iPhone’s active route. The Launcher, About screen and Plymouth splash use the Horizon app mark.
 
+[Technical report and validation](HORIZON-HOTFIX.md). Older results below refer to the previous build.
 ---
 
 > [!WARNING]

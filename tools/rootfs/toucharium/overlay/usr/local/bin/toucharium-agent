@@ -300,7 +300,8 @@ def _dispatch(req: dict[str, Any]) -> dict[str, Any]:
     op = req.get("op") or req.get("cmd")
     if op == "boot_logs":
         # Limit memory and avoid following user-controlled paths as root.
-        sections = ["Boot " + _read_text("/proc/sys/kernel/random/boot_id").strip()]
+        sections = ["Boot " + _read_text("/proc/sys/kernel/random/boot_id").strip(),
+                    "VirtIO GPU / GBM probe", _read_text("/run/lomirium-egl-probe.log")]
         for command in (["systemctl", "list-jobs", "--no-pager"],
                         ["systemctl", "--failed", "--no-pager"],
                         ["journalctl", "-b", "--no-pager", "-o", "short-monotonic"]):
@@ -333,12 +334,10 @@ def _dispatch(req: dict[str, Any]) -> dict[str, Any]:
                                       "lomiri-full-greeter.service"])
             return {"ok": result.returncode == 0, "error": result.stderr.decode(errors="replace")}
         if action in ("software", "automatic"):
-            flag = pathlib.Path("/run/lomirium-software")
-            if action == "software":
-                flag.touch()
-            else:
-                flag.unlink(missing_ok=True)
-            subprocess.run(["/usr/local/libexec/toucharium-device-init", "graphics"], check=True, timeout=23)
+            mode = "software" if action == "software" else "auto"
+            pathlib.Path("/run/lomirium-graphics-mode").write_text(mode + "\n")
+            subprocess.run(["/usr/local/libexec/toucharium-device-init", "graphics"],
+                           check=True, timeout=34)
         elif action != "display":
             return {"ok": False, "error": "unknown recovery action"}
         subprocess.run(["systemctl", "--no-block", "restart", "lightdm.service"], check=True, timeout=10)

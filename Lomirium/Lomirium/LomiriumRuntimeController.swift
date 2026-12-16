@@ -117,6 +117,12 @@ final class LomiriumRuntimeController {
     var sessionState: GuestSessionState = .stopped
     var jitStatus: LomiriumJITStatus = .interpreterOnly
     var isStikDebugInstalled = false
+    private(set) var isWaitingForJITProvider = false
+    private(set) var isPreparingJIT = false
+    private var displayThermalLevel = LomiriumRuntimeController.currentThermalLevel()
+    @ObservationIgnored private var jitProviderTask: Task<Void, Never>?
+    // A launch setting for tools that implement Kernarium’s JIT preparation protocol.
+    private let prepareJITFromLaunch = ProcessInfo.processInfo.environment["LOMIRIUM_JIT_DEBUGGER"] == "1"
     var isRuntimeLoaded = false
     var isStorageOperationBusy = false
     var lastExitStatus: Int32?
@@ -419,6 +425,7 @@ final class LomiriumRuntimeController {
     }
 
     func refreshJITStatus() {
+        guard !isPreparingJIT else { return }
         let loaded = ensureRuntimeSelected()
         #if targetEnvironment(simulator)
         jitStatus = .unsupported
@@ -442,25 +449,71 @@ final class LomiriumRuntimeController {
         }
         if kernarium_runtime_loader_debugger_attached() != 0 {
             jitStatus = .debuggerAttached
-        } else {
+        } else if jitStatus.isJITActiveForNextBoot {
+            jitStatus = .settingsMismatch
+        } else if jitStatus != .failed && jitStatus != .settingsMismatch {
             jitStatus = .interpreterOnly
         }
         #endif
     }
 
-    /// Invokes `kernarium_runtime_loader_prepare_jit` off the main thread when a debugger is attached.
-    func prepareJITIfAttached() async {
-        guard ensureRuntimeSelected() else {
-            jitStatus = .unsupported
-            return
-        }
-        let enable: Int32 = configuration.preferJITWhenAvailable ? 1 : 0
+    /// Offers the existing Kernarium handshake to any compatible attached provider.
+    /// Only a user's request or an explicit provider launch setting may use it.
+    private func prepareJITWithProvider() async {
+        guard !sessionState.isActive, !isPreparingJIT,
+              configuration.preferJITWhenAvailable, ensureRuntimeSelected(),
+              kernarium_runtime_loader_debugger_attached() != 0 else { return }
         let mem = configuration.guestMemoryMiB
         let cpus = configuration.vcpuCount
+        isPreparingJIT = true
         let code = await Task.detached(priority: .userInitiated) {
-            kernarium_runtime_loader_prepare_jit(enable, mem, cpus)
+            kernarium_runtime_loader_prepare_jit(1, mem, cpus)
         }.value
+        isPreparingJIT = false
         jitStatus = LomiriumJITStatus.fromRuntimeResult(code, memoryMiB: mem, vcpuCount: cpus)
+        refreshJITStatus()
+    }
+
+    func waitForJITProvider(open url: URL? = nil) {
+        guard !sessionState.isActive, !isWaitingForJITProvider, !isPreparingJIT,
+              ensureRuntimeSelected() else { return }
+        configuration.preferJITWhenAvailable = true
+        saveConfiguration()
+        if jitStatus.isJITActiveForNextBoot { return }
+        isWaitingForJITProvider = true
+        jitProviderTask = Task { [weak self] in
+            defer {
+                if !Task.isCancelled {
+                    self?.isWaitingForJITProvider = false
+                    self?.jitProviderTask = nil
+                }
+            }
+            if let url, !(await UIApplication.shared.open(url)) {
+                self?.bannerMessage = "The JIT provider could not be opened."
+                return
+            }
+            let deadline = ContinuousClock.now + .seconds(90)
+            while !Task.isCancelled, ContinuousClock.now < deadline {
+                guard let self, !self.sessionState.isActive,
+                      self.configuration.preferJITWhenAvailable else { return }
+                if UIApplication.shared.applicationState == .active,
+                   kernarium_runtime_loader_debugger_attached() != 0 {
+                    self.isWaitingForJITProvider = false
+                    await self.prepareJITWithProvider()
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            if !Task.isCancelled {
+                self?.bannerMessage = "No compatible JIT provider responded in time."
+            }
+        }
+    }
+
+    func cancelJITProviderWait() {
+        jitProviderTask?.cancel()
+        jitProviderTask = nil
+        isWaitingForJITProvider = false
     }
 
     func openStikDebugForJIT() {
@@ -469,12 +522,8 @@ final class LomiriumRuntimeController {
         guard let url = StikDebugURLBuilder.enableJITURL(bundleIdentifier: bundleID, processIdentifier: pid) else {
             return
         }
-        if !configuration.preferJITWhenAvailable {
-            configuration.preferJITWhenAvailable = true
-            saveConfiguration()
-        }
         triggerHaptic()
-        UIApplication.shared.open(url)
+        waitForJITProvider(open: url)
     }
 
     // MARK: - Guest Lifecycle (Start / Stop / Restart / Background Quiesce)
@@ -505,7 +554,7 @@ final class LomiriumRuntimeController {
     }
 
     func startUbuntuTouch(recoveryMode: Bool = false) {
-        guard !isStorageOperationBusy else { return }
+        guard !isStorageOperationBusy, !isPreparingJIT else { return }
         guard !sessionState.isActive else {
             showGuestSession = true
             return
@@ -548,6 +597,7 @@ final class LomiriumRuntimeController {
             return
         }
 
+        cancelJITProviderWait()
         configuration.nextBootRecoveryMode = recoveryMode
         saveConfiguration()
         triggerHaptic()
@@ -618,7 +668,11 @@ final class LomiriumRuntimeController {
         let sessionRecordURL = storage.sessionRecordURL
         let launchMemSet = kernarium_runtime_loader_launch_memory_set()
         let configSnapshot = configuration.clamped(to: hostLimits)
-        let engineValue = jitStatus.runtimeEngineValue(preferJIT: configSnapshot.preferJITWhenAvailable)
+        refreshJITStatus()
+        let engineValue = jitStatus.runtimeEngineValue(
+            preferJIT: configSnapshot.preferJITWhenAvailable && !configSnapshot.nextBootRecoveryMode,
+            prepareWithConnectedProvider: prepareJITFromLaunch
+        )
         let linuxFlags = configSnapshot.linuxBootFlags.rawValue
 
         // Reset one-shot recovery mode flag after capturing it for this boot
@@ -712,6 +766,7 @@ final class LomiriumRuntimeController {
             try? await Task.sleep(for: .seconds(3))
             if self?.sessionState == .booting && self?.isVMThreadRunning == true {
                 self?.sessionState = .running
+                self?.refreshJITStatus()
             }
         }
     }
@@ -966,6 +1021,7 @@ final class LomiriumRuntimeController {
     }
 
     func saveConfiguration() {
+        if !configuration.preferJITWhenAvailable { cancelJITProviderWait() }
         configuration = configuration.clamped(to: hostLimits)
         try? storage.saveConfiguration(configuration)
         refreshJITStatus()
@@ -1123,7 +1179,12 @@ final class LomiriumRuntimeController {
     }
 
     func resolvedDisplayScale() -> GuestDisplayScale {
-        let factor = configuration.resolutionMode.scaleFactor(thermalLevel: Self.currentThermalLevel())
+        let constrained = !jitStatus.isJITActiveForNextBoot
+            || configuration.graphicsBackend.forcesSoftwareRender
+            || guestDiagnostics?.renderer.hasPrefix("llvmpipe") == true
+        let factor = configuration.resolutionMode.scaleFactor(
+            thermalLevel: displayThermalLevel, constrained: constrained
+        )
         if factor >= 0.99 {
             return .native
         }
@@ -1151,6 +1212,7 @@ final class LomiriumRuntimeController {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 let level = Self.currentThermalLevel()
+                self.displayThermalLevel = level
                 if level >= .serious {
                     self.consoleBuffer.append("[Lomirium] iOS thermal state elevated: \(level.label)\n")
                 }

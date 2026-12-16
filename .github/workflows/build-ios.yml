@@ -121,6 +121,9 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version
           swift --version
 
+      - name: Test Lomirium core
+        run: swift test --package-path Lomirium/LomiriumCore
+
       - name: Configure Git identity for deterministic upstream patch replay
         run: |
           git config --global user.name "DKLabs CI"
@@ -388,7 +391,7 @@ jobs:
           test -d "$APP_BUNDLE"
 
           echo "=== Verifying Bundle ID, architecture, and embedded frameworks ==="
-          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP_BUNDLE/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_BUNDLE/Info.plist")" = "space.dksocial.lomirium"
           lipo -info "$APP_BUNDLE/Lomirium"
           ls -la "$APP_BUNDLE/Frameworks/"
           for fw in KRuntime_6_18_4K.framework MesaEGL.framework MesaGallium.framework KosmicKrisp.framework; do
@@ -421,7 +424,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.1-alpha' }}
         run: |
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+          target="$(gh release view "$RELEASE_TAG" --json isDraft,targetCommitish \
+            --jq 'select(.isDraft).targetCommitish' 2>/dev/null || true)"
+          if [ "$target" = "$GITHUB_SHA" ]; then
             gh release upload "$RELEASE_TAG" \
               .build/release/Lomirium-0.1.1-alpha.ipa \
               .build/release/SHA256SUMS.ios \

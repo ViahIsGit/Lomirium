@@ -155,6 +155,7 @@ class QEMUSerialGuest:
         extra_append: str = "",
         memory_mib: int = 3072,
         cpus: int = 2,
+        virgl: bool = False,
     ) -> None:
         self.qmp_sock = qmp_sock
         self.serial_log = serial_log
@@ -164,7 +165,7 @@ class QEMUSerialGuest:
 
         append = (
             "console=ttyAMA0,115200 earlycon=pl011,0x09000000 "
-            "plymouth.enable=0 toucharium.swrender=1 "
+            "plymouth.enable=0 "
             + extra_append
         ).strip()
 
@@ -175,7 +176,7 @@ class QEMUSerialGuest:
             "-cpu", "cortex-a53",
             "-smp", str(cpus),
             "-m", str(memory_mib),
-            "-display", "none",
+            "-display", "gtk,gl=on" if virgl else "none",
             "-monitor", "none",
             "-kernel", str(kernel),
             "-initrd", str(initrd),
@@ -184,7 +185,7 @@ class QEMUSerialGuest:
             "-device", "virtio-blk-pci,drive=rootimg",
             "-drive", f"file={userdata},format=raw,if=none,id=dataimg",
             "-device", "virtio-blk-pci,drive=dataimg",
-            "-device", "virtio-gpu-pci,xres=540,yres=960",
+            "-device", ("virtio-gpu-gl-pci" if virgl else "virtio-gpu-pci") + ",xres=540,yres=960",
             "-device", "virtio-keyboard-pci",
             "-device", "virtio-tablet-pci",
             "-netdev", "user,id=net0",
@@ -304,6 +305,7 @@ def main() -> int:
     parser.add_argument("--screenshots-dir", required=True, type=pathlib.Path)
     parser.add_argument("--report-json", required=True, type=pathlib.Path)
     parser.add_argument("--cpus", type=int, choices=(1, 2, 4, 6), default=2)
+    parser.add_argument("--virgl", action="store_true", help="Use virtio-gpu-gl with a GL-capable GTK display")
     parser.add_argument("--userdata", type=pathlib.Path, default=None)
     parser.add_argument("--extra-append", type=str, default="")
     parser.add_argument("--skip-reboot", action="store_true")
@@ -326,6 +328,7 @@ def main() -> int:
             "erofs_image": str(args.erofs),
             "extra_append": args.extra_append,
             "cpus": args.cpus,
+            "virtio_gpu_3d": args.virgl,
             "phases": {},
             "screenshots": [],
         }
@@ -353,6 +356,7 @@ def main() -> int:
                 serial_log=serial_log_1,
                 extra_append=args.extra_append,
                 cpus=args.cpus,
+                virgl=args.virgl,
             )
             qmp = QMPClient(qmp_sock)
 
@@ -522,6 +526,7 @@ def main() -> int:
                 serial_log=serial_log_2,
                 extra_append=args.extra_append,
                 cpus=args.cpus,
+                virgl=args.virgl,
             )
             try:
                 logged_in_2 = guest2.login_phablet(timeout=300.0)

@@ -60,6 +60,23 @@ final class LomiriumCoreTests: XCTestCase {
         XCTAssertEqual(DisplayResolutionMode.native.scaleFactor(thermalLevel: .critical), 1.0)
     }
 
+    func testAdaptiveDisplayForInterpreterOrSoftwareRendering() {
+        XCTAssertEqual(DisplayResolutionMode.adaptive.scaleFactor(thermalLevel: .nominal, constrained: true), 0.65)
+        XCTAssertEqual(DisplayResolutionMode.adaptive.scaleFactor(thermalLevel: .critical, constrained: true), 0.60)
+        XCTAssertEqual(DisplayResolutionMode.native.scaleFactor(thermalLevel: .critical, constrained: true), 1.0)
+        let previous = LomiriumMachineConfiguration(graphicsBackend: .metalKosmicKrisp)
+        XCTAssertEqual(previous.clamped(to: HostMachineLimits()).graphicsBackend, .automatic)
+    }
+
+    func testJITPreparationRequiresAConnectedProviderAndPermission() {
+        let attached = LomiriumJITStatus.debuggerAttached
+        XCTAssertEqual(attached.runtimeEngineValue(preferJIT: true), 2)
+        XCTAssertEqual(attached.runtimeEngineValue(preferJIT: false, prepareWithConnectedProvider: true), 2)
+        XCTAssertEqual(attached.runtimeEngineValue(preferJIT: true, prepareWithConnectedProvider: true), 1)
+        let waiting = LomiriumJITStatus.interpreterOnly
+        XCTAssertEqual(waiting.runtimeEngineValue(preferJIT: true, prepareWithConnectedProvider: true), 2)
+    }
+
     func testStikDebugURLBuilderFollowsUpstreamFormat() {
         let url = StikDebugURLBuilder.enableJITURL(
             bundleIdentifier: "space.dksocial.lomirium",

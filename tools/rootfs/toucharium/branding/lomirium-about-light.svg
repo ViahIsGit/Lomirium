@@ -1,42 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 507 115" width="507" height="115">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 507 115" width="507" height="115"
+     role="img" aria-label="Lomirium OS Horizon Hotfix by DKLabs">
+  <title>Lomirium OS — Horizon Hotfix</title>
   <defs>
-    <linearGradient id="lBase" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="baseS" x1="0" y1="0" x2="1" y2="1">
       <stop stop-color="#6450A9"/>
       <stop offset="1" stop-color="#30235C"/>
     </linearGradient>
-    <linearGradient id="lMid" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="middleS" x1="0" y1="0" x2="1" y2="1">
       <stop stop-color="#B09BF7"/>
       <stop offset="1" stop-color="#7650D5"/>
     </linearGradient>
-    <linearGradient id="lTop" x1="0" y1="0" x2="0.8" y2="1">
+    <linearGradient id="topS" x1="0" y1="0" x2="0.8" y2="1">
       <stop stop-color="#FFF4ED"/>
       <stop offset="0.48" stop-color="#FFD0B9"/>
       <stop offset="1" stop-color="#F7A08F"/>
     </linearGradient>
-    <linearGradient id="lEdge" x1="0" y1="0" x2="1" y2="0.8">
-      <stop stop-color="#F7AC99"/>
-      <stop offset="1" stop-color="#B75B79"/>
-    </linearGradient>
   </defs>
-  <!-- Official Lomirium Horizon three-slab emblem -->
-  <g transform="translate(8, 2) scale(0.215)">
-    <g stroke-linejoin="round">
-      <path d="M112 313 Q101 321 108 339 L225 413 Q244 425 265 415 L398 341 Q409 334 404 315 L404 301 L110 301 Z" fill="#251B4D" stroke="#30234F" stroke-width="1.5"/>
-      <path d="M112 297 L245 227 Q260 219 276 228 L397 295 Q414 304 398 315 L265 389 Q246 399 229 389 L112 317 Q96 307 112 297Z" fill="url(#lBase)" stroke="#8D77D3" stroke-opacity=".48" stroke-width="1.5"/>
+  <!-- Emblem from Branding/Lomirium-Horizon-Small.svg -->
+  <g transform="translate(8 2) scale(.215)">
+    <g id="runtime-layer" stroke-linejoin="round">
+      <path d="M106 312 L245 236 Q260 228 276 237 L404 308 Q418 316 402 329 L265 406 Q246 416 229 406 L106 331 Q90 321 106 312Z"
+            fill="url(#baseS)"/>
     </g>
-    <g stroke-linejoin="round">
-      <path d="M112 254 Q100 261 108 279 L225 353 Q244 365 265 355 L398 281 Q409 274 404 255 L404 241 L110 241 Z" fill="#5737A4" stroke="#593C9C" stroke-width="1.5"/>
-      <path d="M112 237 L245 167 Q260 159 276 168 L397 235 Q414 244 398 255 L265 329 Q246 339 229 329 L112 257 Q96 247 112 237Z" fill="url(#lMid)" stroke="#D1C2FF" stroke-opacity=".65" stroke-width="1.5"/>
+    <g id="linux-layer" stroke-linejoin="round">
+      <path d="M106 244 L245 168 Q260 160 276 169 L404 240 Q418 248 402 261 L265 338 Q246 348 229 338 L106 263 Q90 253 106 244Z"
+            fill="url(#middleS)"/>
     </g>
-    <g stroke-linejoin="round">
-      <path d="M138 162 L321 105 Q338 100 349 115 L381 170 Q389 184 374 194 L190 261 Q171 267 159 250 L124 192 Q116 176 138 162 Z" transform="translate(0 15)" fill="url(#lEdge)" stroke="#A85878" stroke-width="1.5"/>
-      <path d="M138 162 L321 105 Q338 100 349 115 L381 170 Q389 184 374 194 L190 261 Q171 267 159 250 L124 192 Q116 176 138 162 Z" fill="url(#lTop)" stroke="#FFF5EF" stroke-width="2"/>
-      <g transform="matrix(.94,-.32,.40,.71,256,183)" fill="none" stroke="#542C59" stroke-width="10" stroke-linecap="round">
-        <path d="M-46 13 H46"/>
-        <path d="M-27 13 A27 27 0 0 1 27 13"/>
+    <g id="touch-layer" stroke-linejoin="round">
+      <path d="M134 162 L322 102 Q340 96 352 114 L385 171 Q394 186 377 197 L189 266 Q168 273 155 254 L119 193 Q111 176 134 162 Z"
+            fill="url(#topS)"
+            stroke="#FFF5EF"
+            stroke-width="4"/>
+      <g id="horizon-mark"
+         transform="matrix(.94,-.32,.40,.71,256,184)"
+         fill="none"
+         stroke="#542C59"
+         stroke-width="14"
+         stroke-linecap="round">
+        <path d="M-48 13 H48"/>
+        <path d="M-28 13 A28 28 0 0 1 28 13"/>
       </g>
     </g>
   </g>
-  <text x="122" y="57" font-family="Ubuntu, DejaVu Sans, sans-serif" font-size="36" font-weight="600" letter-spacing="-0.4" fill="#111827">Lomirium <tspan fill="#7C3AED">OS</tspan></text>
-  <text x="124" y="84" font-family="Ubuntu, DejaVu Sans, sans-serif" font-size="13.5" font-weight="400" letter-spacing="0.2" fill="#475569">0.1.0 Alpha Horizon · DKLabs · Ubuntu Touch</text>
+  <text x="122" y="56" font-family="Ubuntu, DejaVu Sans, sans-serif" font-size="36"
+        font-weight="600" fill="#111827">Lomirium <tspan fill="#6D28D9">OS</tspan></text>
+  <text x="124" y="82" font-family="Ubuntu, DejaVu Sans, sans-serif" font-size="13"
+        fill="#475569">0.1.1 Alpha · Horizon Hotfix · DKLabs · Ubuntu Touch</text>
 </svg>

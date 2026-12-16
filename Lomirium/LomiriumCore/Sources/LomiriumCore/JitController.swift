@@ -7,9 +7,9 @@ import Foundation
 public enum LomiriumJITStatus: Equatable, Sendable {
     /// Runtime cannot allocate executable pages (e.g. iOS Simulator build).
     case unsupported
-    /// Interpreter (threaded gadget engine) active; no debugger attached yet.
+    /// No compatible JIT preparation has completed.
     case interpreterOnly
-    /// A debugger (such as StikDebug) is attached and ready to prepare executable memory.
+    /// The OS reports an attachment. Protocol support must be confirmed separately.
     case debuggerAttached
     /// Executable JIT memory is prepared and matches the current RAM & vCPU settings.
     case ready(memoryMiB: UInt32, vcpuCount: UInt32)
@@ -54,7 +54,7 @@ public enum LomiriumJITStatus: Equatable, Sendable {
         case .unsupported: return "Interpreter (No JIT on Host)"
         case .interpreterOnly: return "Interpreter Mode"
         case .debuggerAttached: return "Debugger Attached"
-        case .ready: return "JIT Active"
+        case .ready: return "JIT Ready"
         case .settingsMismatch: return "JIT Re-attach Needed"
         case .failed: return "JIT Unavailable (Interpreter)"
         case .disabled: return "Interpreter (JIT Off)"
@@ -66,13 +66,13 @@ public enum LomiriumJITStatus: Equatable, Sendable {
         case .unsupported:
             return "This build or host platform does not expose JIT executable memory. Lomirium runs reliably using Kernarium's threaded gadget interpreter."
         case .interpreterOnly:
-            return "Running without JIT using Kernarium's gadget interpreter. No jailbreak required. Attach StikDebug optionally to accelerate ARM64 execution."
+            return "The next boot can use the interpreter. A provider that supports Kernarium’s executable-memory protocol can prepare JIT for this process."
         case .debuggerAttached:
-            return "External debugger detected. Lomirium can prepare JIT memory for your configured RAM and vCPU count."
+            return "An external debugger is connected. Request JIT preparation with a provider that handles the Kernarium protocol."
         case .ready(let mem, let cpus):
             return "JIT executable memory is blessed for \(mem) MiB RAM and \(cpus) vCPUs. The next Ubuntu Touch boot will execute with JIT."
         case .settingsMismatch:
-            return "JIT was prepared for different RAM or vCPU values. Re-enable JIT through StikDebug after changing VM size, or boot in interpreter mode."
+            return "This process prepared JIT for a different VM size. Reopen Lomirium with your JIT provider after changing RAM or vCPUs."
         case .failed:
             return "JIT preparation did not complete. Lomirium automatically falls back to the gadget interpreter."
         case .disabled:
@@ -81,8 +81,12 @@ public enum LomiriumJITStatus: Equatable, Sendable {
     }
 
     /// Maps to `KERNARIUM_RUNTIME_ENGINE_*` values passed in `kernarium_runtime_boot.use_jit`.
-    public func runtimeEngineValue(preferJIT: Bool) -> UInt32 {
-        if preferJIT && isJITActiveForNextBoot {
+    public func runtimeEngineValue(
+        preferJIT: Bool,
+        prepareWithConnectedProvider: Bool = false
+    ) -> UInt32 {
+        if preferJIT && (isJITActiveForNextBoot ||
+                        (self == .debuggerAttached && prepareWithConnectedProvider)) {
             return 1 // KERNARIUM_RUNTIME_ENGINE_JIT
         }
         return 2 // KERNARIUM_RUNTIME_ENGINE_GADGETS

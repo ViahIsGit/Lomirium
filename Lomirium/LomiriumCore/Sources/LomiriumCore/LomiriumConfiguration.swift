@@ -50,7 +50,7 @@ public enum DisplayResolutionMode: String, CaseIterable, Codable, Sendable, Iden
     }
 
     /// Suggested pixels-per-point divisor relative to native display scale.
-    public func scaleFactor(thermalLevel: ThermalLevel) -> Double {
+    public func scaleFactor(thermalLevel: ThermalLevel, constrained: Bool = false) -> Double {
         switch self {
         case .native:
             return 1.0
@@ -59,12 +59,14 @@ public enum DisplayResolutionMode: String, CaseIterable, Codable, Sendable, Iden
         case .fhd1080:
             return 0.85
         case .adaptive:
+            let thermalScale: Double
             switch thermalLevel {
-            case .nominal: return 1.0
-            case .fair: return 0.90
-            case .serious: return 0.75
-            case .critical: return 0.60
+            case .nominal: thermalScale = 1.0
+            case .fair: thermalScale = 0.90
+            case .serious: thermalScale = 0.75
+            case .critical: thermalScale = 0.60
             }
+            return constrained ? min(thermalScale, 0.65) : thermalScale
         }
     }
 }
@@ -79,8 +81,7 @@ public enum GraphicsBackendPreference: String, CaseIterable, Codable, Sendable, 
 
     public var title: String {
         switch self {
-        case .automatic: return "Automatic (Metal + Fallback)"
-        case .metalKosmicKrisp: return "Metal / KosmicKrisp (Virgl)"
+        case .automatic, .metalKosmicKrisp: return "Automatic (VirGL + fallback)"
         case .softwareLLVMpipe: return "Software (Mesa LLVMpipe)"
         }
     }
@@ -88,6 +89,9 @@ public enum GraphicsBackendPreference: String, CaseIterable, Codable, Sendable, 
     public var forcesSoftwareRender: Bool {
         self == .softwareLLVMpipe
     }
+
+    /// Older settings exposed two choices for the same guest GPU policy.
+    public static var selectable: [Self] { [.automatic, .softwareLLVMpipe] }
 }
 
 /// Platform-independent thermal state mirroring `ProcessInfo.ThermalState`.
@@ -251,6 +255,7 @@ public struct LomiriumMachineConfiguration: Codable, Sendable, Equatable {
         copy.guestMemoryMiB = limits.clampMemoryMiB(guestMemoryMiB)
         copy.vcpuCount = limits.clampVCPUCount(vcpuCount)
         copy.virtualDiskGiB = min(Self.maximumDiskGiB, max(Self.minimumDiskGiB, virtualDiskGiB))
+        if copy.graphicsBackend == .metalKosmicKrisp { copy.graphicsBackend = .automatic }
         return copy
     }
 

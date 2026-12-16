@@ -416,18 +416,27 @@ chmod 0755 "$ROOTFS/usr/local/bin/toucharium-agent" "$ROOTFS/usr/local/libexec/t
 bash "$SCRIPT_DIR/apply-branding.sh" --root "$ROOTFS"
 
 # Build and install Mir GBM compatibility shim (GPL-2.0-or-later)
+if [ "$(uname -m)" = "aarch64" ]; then
+    MIR_CC="gcc"
+else
+    MIR_CC="aarch64-linux-gnu-gcc"
+fi
 if [ -f "$SCRIPT_DIR/gpu-compat/mir_gpu_compat.c" ]; then
     mkdir -p "$ROOTFS/usr/lib/aarch64-linux-gnu"
-    if [ "$(uname -m)" = "aarch64" ]; then
-        MIR_CC="gcc"
-    else
-        MIR_CC="aarch64-linux-gnu-gcc"
-    fi
     "$MIR_CC" -shared -fPIC -O2 -Wall -Wextra \
         -o "$ROOTFS/usr/lib/aarch64-linux-gnu/liblomirium-mir-gpu.so" \
         "$SCRIPT_DIR/gpu-compat/mir_gpu_compat.c" -ldl -lpthread
     chmod 0755 "$ROOTFS/usr/lib/aarch64-linux-gnu/liblomirium-mir-gpu.so"
 fi
+
+# Use the target toolchain's pkg-config paths when cross-compiling.
+virgl_cflags="$(pkg-config --cflags libdrm gbm egl glesv2)"
+virgl_libs="$(pkg-config --libs libdrm gbm egl glesv2)"
+read -r -a VIRGL_CFLAGS <<< "$virgl_cflags"
+read -r -a VIRGL_LIBS <<< "$virgl_libs"
+"$MIR_CC" -std=c11 -O2 -Wall -Wextra -Werror "${VIRGL_CFLAGS[@]}" \
+    "$SCRIPT_DIR/gpu-compat/probe_virgl.c" "${VIRGL_LIBS[@]}" \
+    -o "$ROOTFS/usr/libexec/lomirium-probe-virgl"
 
 run_in_rootfs '
 chmod 0600 /etc/NetworkManager/system-connections/lomirium.nmconnection || exit 1

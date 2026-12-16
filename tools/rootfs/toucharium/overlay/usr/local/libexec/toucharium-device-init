@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Early boot virtual hardware setup for Toucharium (Kernarium ARM64 / QEMU).
 set -eu
+graphics_only=no
+[ "${1:-}" != graphics ] || graphics_only=yes
 
 # 1. Grant DRM and input device permissions so LightDM/Mir/Lomiri can access them.
 for node in /dev/dri/card* /dev/dri/renderD*; do
@@ -23,81 +25,95 @@ for node in /dev/input/event*; do
     chmod 0660 "$node" 2>/dev/null || true
 done
 
-# 2. Detect whether hardware 3D rendering (Virgl / renderD128) is available,
-#    or if software rendering fallback (llvmpipe) is required.
+# Keep the guest awake while iOS owns suspension.
 if [ -w /sys/power/autosleep ]; then
     echo off > /sys/power/autosleep || echo "cannot disable autosleep" >&2
 fi
-force_sw=0
-if [ -e /run/lomirium-software ] || grep -q 'toucharium.swrender=1' /proc/cmdline 2>/dev/null; then
-    force_sw=1
+
+# An explicit recovery selection applies until reboot and overrides the boot flag.
+mode=auto
+case " $(cat /proc/cmdline) " in
+    *" toucharium.swrender=1 "*) mode=software ;;
+esac
+if [ -r /run/lomirium-graphics-mode ]; then
+    read -r mode < /run/lomirium-graphics-mode
 fi
 
-renderer="unknown"
-if [ "$force_sw" = "1" ]; then
-    renderer="llvmpipe (forced)"
-elif [ -e /dev/dri/renderD128 ]; then
-    # A render node alone does not establish that the GBM driver works.
-    if timeout -k 2 15 env __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json \
-        eglinfo -B -p gbm -a gles > /run/lomirium-egl-probe.log 2>&1 &&
-        grep -Eq "EGL driver name: (virtio_gpu|virgl)" /run/lomirium-egl-probe.log; then
-        renderer="virtio-gpu-virgl"
-    else
-        force_sw=1
-        renderer="llvmpipe (GBM probe failed)"
-    fi
-elif [ -e /dev/dri/card0 ]; then
-    # 2D KMS-only virtio-gpu (e.g. non-GL QEMU or iOS Simulator software GPU):
-    # Mesa KMS works directly with llvmpipe.
-    force_sw=1
-    renderer="llvmpipe (kms-2d)"
-else
-    force_sw=1
-    renderer="llvmpipe (no-drm)"
+export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+probe_log=/run/lomirium-egl-probe.log
+: > "$probe_log"
+software=1
+renderer="llvmpipe (requested)"
+if [ "$mode" != software ]; then
+    # devtmpfs can publish the card after systemd starts this service.
+    for attempt in 1 2 3 4; do
+        set -- /dev/dri/card[0-9]*
+        [ -c "$1" ] && break
+        sleep 1
+    done
+    renderer="llvmpipe (no DRM device)"
+    for card in "$@"; do
+        [ -c "$card" ] || continue
+        # Query the kernel's VirtIO 3D feature and render via EGL on the KMS
+        # node. A render node or eglinfo's exit status alone proves neither.
+        result=0
+        gpu_name=$(timeout -k 2 22 /usr/libexec/lomirium-probe-virgl "$card" 2>>"$probe_log") || result=$?
+        case "$result" in
+            0)
+                software=0
+                renderer="$gpu_name"
+                break
+                ;;
+            2) renderer="llvmpipe (no VirtIO 3D capset)" ;;
+            *)
+                renderer="llvmpipe (VirGL probe failed, exit $result)"
+                # One candidate took the full timeout. Bound the boot delay.
+                [ "$result" -ne 124 ] && [ "$result" -ne 137 ] || break
+                ;;
+        esac
+    done
 fi
-
+printf '%s\n' "$renderer" >> "$probe_log"
+printf 'Lomirium graphics: %s\n' "$renderer"
 printf '%s\n' "$renderer" > /run/toucharium-renderer
-chmod 0644 /run/toucharium-renderer
 
-if [ "$force_sw" = "1" ]; then
-    cat > /run/toucharium-graphics.env <<'EOF'
+graphics_env=$(mktemp /run/toucharium-graphics.XXXXXXXX)
+trap 'rm -f "$graphics_env"' EXIT
+cat > "$graphics_env" <<'EOF'
+__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
+LOMIRI_PLATFORM_API_BACKEND=desktop
+GLIBC_TUNABLES=glibc.rtld.optional_static_tls=16384
+EOF
+if [ "$software" = 1 ]; then
+    cat >> "$graphics_env" <<'EOF'
 LIBGL_ALWAYS_SOFTWARE=1
 GALLIUM_DRIVER=llvmpipe
 MESA_LOADER_DRIVER_OVERRIDE=kms_swrast
 LP_NUM_THREADS=2
 EOF
-else
-    cat > /run/toucharium-graphics.env <<'EOF'
-# Hardware Virtio-GPU / Virgl / KosmicKrisp acceleration enabled
-EOF
 fi
-cat >> /run/toucharium-graphics.env <<'EOF'
-__EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json
-LOMIRI_PLATFORM_API_BACKEND=desktop
-GLIBC_TUNABLES=glibc.rtld.optional_static_tls=16384
-EOF
-chmod 0644 /run/toucharium-graphics.env
+chmod 0644 "$graphics_env"
+mv -f "$graphics_env" /run/toucharium-graphics.env
 
-[ "${1:-}" != graphics ] || exit 0
+[ "$graphics_only" = no ] || exit 0
 
-# 3. Ensure phablet home directories exist on fresh persistent overlays and
-#    non-destructively seed default Toucharium dark theme files from /etc/skel
-#    only when a user has not yet created their own configuration.
+# Seed only missing defaults. Creating files as phablet avoids rewriting
+# ownership throughout an existing home on every boot.
 if id phablet >/dev/null 2>&1; then
-    for d in Desktop Documents Downloads Music Pictures Videos .config .local/share; do
-        mkdir -p "/home/phablet/$d"
-    done
-    for rel in \
-        .config/lomiri-ui-toolkit/theme.ini \
-        .config/ubuntu-ui-toolkit/theme.ini \
-        .config/gtk-3.0/settings.ini \
-        .config/gtk-4.0/settings.ini; do
-        if [ -f "/etc/skel/$rel" ] && [ ! -f "/home/phablet/$rel" ]; then
-            mkdir -p "$(dirname "/home/phablet/$rel")"
-            cp -a "/etc/skel/$rel" "/home/phablet/$rel"
-        fi
-    done
-    chown -R phablet:phablet /home/phablet
+    runuser -u phablet -- /bin/sh -eu <<'EOF'
+cd "$HOME"
+mkdir -p Desktop Documents Downloads Music Pictures Videos .config .local/share
+for setting in \
+    .config/lomiri-ui-toolkit/theme.ini \
+    .config/ubuntu-ui-toolkit/theme.ini \
+    .config/gtk-3.0/settings.ini \
+    .config/gtk-4.0/settings.ini; do
+    if [ -f "/etc/skel/$setting" ] && [ ! -e "$setting" ]; then
+        mkdir -p "$(dirname "$setting")"
+        cp -n "/etc/skel/$setting" "$setting"
+    fi
+done
+EOF
 fi
 
 # 4. Ensure /etc/machine-id is initialized for systemd & D-Bus.

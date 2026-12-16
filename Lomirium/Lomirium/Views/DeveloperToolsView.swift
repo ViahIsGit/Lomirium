@@ -145,7 +145,7 @@ struct DeveloperToolsView: View {
                 if let diag = controller.guestDiagnostics {
                     LabeledContent("Virtual network", value: diag.ipv4?.joined(separator: ", ") ?? "Unknown")
                     LabeledContent("Kernel", value: "\(diag.kernel) (\(diag.arch))")
-                    LabeledContent("Active Renderer", value: diag.renderer)
+                    LabeledContent("Guest GBM Renderer", value: diag.renderer)
                     LabeledContent("DRM Nodes", value: diag.driNodes.isEmpty ? "None" : diag.driNodes.joined(separator: ", "))
                     LabeledContent("Input Devices", value: "\(diag.inputDevices.count) evdev nodes")
                     ForEach(diag.services.keys.sorted(), id: \.self) { service in

@@ -12,11 +12,11 @@ public enum LomiriumIdentity: Sendable {
     public static let hostname = "lomirium"
     public static let version = "0.1.1-alpha"
     public static let displayVersion = "0.1.1 Alpha — Horizon Hotfix"
-    public static let buildNumber = "1"
+    public static let buildNumber = "3"
     public static let codename = "Horizon"
     public static let accentColorHex = "#8B5CF6"
     public static let minimumIOSVersion = "26.0"
-    public static let priorityTestIOSVersion = "27.3"
+    public static let priorityTestIOSVersion = "27.2.1"
     public static let priorityDevice = "iPhone 16"
 
     /// Upstream repositories & pinned commits documented in UPSTREAM.md.
