@@ -1,10 +1,50 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T11:26:27Z",
+  "generatedAt": "2026-12-16T18:16:56Z",
   "releases": [
     {
+      "id": "ubuntu-touch-24.04-2.x-horizon-0.1.3-alpha",
+      "displayName": "Lomirium OS 0.1.3 Alpha \u2014 Horizon Hotfix",
+      "ubuntuTouchVersion": "24.04-2.x",
+      "lomiriumVersion": "0.1.3-alpha",
+      "codename": "Horizon",
+      "architecture": "arm64",
+      "format": "erofs",
+      "compression": "lz4hc,9",
+      "filename": "Lomirium-RootFS-arm64.erofs",
+      "erofsURL": "https://github.com/ViahIsGit/Lomirium/releases/download/v0.1.3-alpha/Lomirium-RootFS-arm64.erofs",
+      "sizeBytes": 1138180096,
+      "sha256": "13d6f45cbfa53e4984fc664906f1e51e1fd9810949f30858ad92bfd645a6bfba",
+      "classification": "ubuntu-touch-mainline",
+      "tarZst": {
+        "filename": "Lomirium-RootFS-arm64.tar.zst",
+        "url": "https://github.com/ViahIsGit/Lomirium/releases/download/v0.1.3-alpha/Lomirium-RootFS-arm64.tar.zst",
+        "sizeBytes": 669348753,
+        "sha256": "cfc6f145c63de809ad04e5fe975b6b2e4aba1c252c0452bca75ad96a872bb021"
+      },
+      "packageCount": 1128,
+      "minimumStorageGB": 6,
+      "verifiedRequirements": {
+        "hostArchitecture": "arm64",
+        "minimumIOSVersion": "26.0",
+        "jailbreakRequired": false,
+        "jitRequired": false,
+        "offlineAfterInstall": true,
+        "erofsFsckPassed": true,
+        "mesaMirCompatAbiVerified": true
+      },
+      "branding": {
+        "displayName": "Lomirium OS",
+        "developer": "DKLabs",
+        "defaultTheme": "dark",
+        "accentColor": "#8B5CF6",
+        "defaultWallpaper": "/usr/share/backgrounds/lomirium-horizon-oled.png"
+      },
+      "notes": "ARM64 Ubuntu Touch 24.04-2.x with Lomiri, VirGL probing, llvmpipe fallback, DHCP DNS, native Wayland apps and Horizon branding."
+    },
+    {
       "id": "ubuntu-touch-24.04-2.x-horizon-0.1.2-alpha",
-      "displayName": "Lomirium OS 0.1.2 Alpha — Horizon Hotfix",
+      "displayName": "Lomirium OS 0.1.2 Alpha \u2014 Horizon Hotfix",
       "ubuntuTouchVersion": "24.04-2.x",
       "lomiriumVersion": "0.1.2-alpha",
       "codename": "Horizon",
@@ -44,7 +84,7 @@
     },
     {
       "id": "ubuntu-touch-24.04-2.x-horizon-0.1.1-alpha",
-      "displayName": "Lomirium OS 0.1.1 Alpha — Horizon Hotfix",
+      "displayName": "Lomirium OS 0.1.1 Alpha \u2014 Horizon Hotfix",
       "ubuntuTouchVersion": "24.04-2.x",
       "lomiriumVersion": "0.1.1-alpha",
       "codename": "Horizon",
@@ -84,7 +124,7 @@
     },
     {
       "id": "ubuntu-touch-24.04-2.x-horizon-0.1.0-alpha",
-      "displayName": "Lomirium OS 0.1.0 Alpha (Horizon — Experimental) — Ubuntu Touch 24.04-2.x",
+      "displayName": "Lomirium OS 0.1.0 Alpha (Horizon \u2014 Experimental) \u2014 Ubuntu Touch 24.04-2.x",
       "ubuntuTouchVersion": "24.04-2.x",
       "lomiriumVersion": "0.1.0-alpha",
       "codename": "Horizon",
