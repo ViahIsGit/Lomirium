@@ -47,6 +47,7 @@ jobs:
         env:
           INSTALL_CLICKS: ${{ inputs.install_clicks || '0' }}
         run: |
+          mkdir -p .build/toucharium-rootfs
           sudo -E bash tools/rootfs/toucharium/build-rootfs.sh
 
       - name: Verify EROFS & TAR.ZST integrity
