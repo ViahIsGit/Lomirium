@@ -22,7 +22,7 @@
 
 ## 0.1.2 Alpha — Horizon Hotfix
 
-Instale o IPA build 4 e use a EROFS da mesma release. O Bundle ID continua `space.dksocial.lomirium`. Faça backup com o Ubuntu desligado e importe a nova EROFS para manter o disco de dados. [Downloads da release](https://github.com/ViahIsGit/Lomirium/releases/tag/v0.1.2-alpha)
+Instale o IPA build 4 e use a EROFS da mesma release. O Bundle ID continua `space.dksocial.lomirium`. Faça backup com o Ubuntu desligado. Use **Settings → Storage → Import Compatible Image** para trocar a EROFS e manter o disco de dados. [Downloads da release](https://github.com/ViahIsGit/Lomirium/releases/tag/v0.1.2-alpha)
 
 - **Gráficos.** Selecione **Automatic (VirGL + fallback)**. O Ubuntu testa o VirtIO GPU pelo DRM, desenha via EGL e GBM e seleciona VirGL quando a renderização funciona. O iPhone usa o caminho Metal do Kernarium. A interface pode usar llvmpipe se a GPU falhar. **Developer Tools → Graphics** mostra o resultado da sondagem.
 - **Desempenho.** Em modo adaptativo, o interpretador e o renderizador por software usam até 65% da escala nativa. O modo **Native Screen** continua disponível. O cache de shaders do Andarium foi ativado no Lomirium.

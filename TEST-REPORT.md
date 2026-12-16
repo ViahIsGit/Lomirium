@@ -1,4 +1,18 @@
-> For the 0.1.1 Alpha investigation, see [Horizon Hotfix](HORIZON-HOTFIX.md). The results below concern the earlier image.
+# Lomirium 0.1.2 Alpha — Horizon
+
+The release image contains 1,128 ARM64 packages. The EROFS passed the GitHub Actions integrity check. The [technical report](HORIZON-HOTFIX.md) records the DNS and GUI launch changes and the earlier boot investigation.
+
+| Test | Result |
+|---|---|
+| Resolver migration | Five tests passed for the old systemd-resolved stub, a dangling systemd link, a missing resolver, custom servers and custom symlinks. |
+| DHCP DNS on QEMU ARM64 | The release EROFS obtained `10.0.2.15` and DNS `10.0.2.3` over virtual Ethernet. `getent ahostsv4 example.com` returned addresses. Direct internet HTTPS was unavailable from the test host and guest. |
+| Local HTTP | A guest HTTP request reached a server on the QEMU host through the virtual Ethernet gateway. |
+| Settings and Morph on Wayland | In the Weston 13 fixture on QEMU ARM64 with Mesa and llvmpipe, the Settings launcher opened a Wayland surface and submitted buffers after the TLS fix. Morph registered a Wayland window. Both processes stayed alive until the 110-second test limit. The browser request for the test page was not observed. |
+| iPhone 16 | Build 4 needs on-device verification of the Lomiri home screen, browser page rendering, Wi-Fi DNS, touch and keyboard, Metal performance, JIT providers, and an orderly shutdown. |
+
+[ARM64 image workflow](https://github.com/ViahIsGit/Lomirium/actions/runs/49784944656) · [ARM64 IPA workflow](https://github.com/ViahIsGit/Lomirium/actions/runs/49786239507)
+
+---
 
 # Lomirium 0.1.0 Alpha (Horizon) — Test & Verification Report
 

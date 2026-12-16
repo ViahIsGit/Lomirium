@@ -20,7 +20,7 @@
 
 ## 0.1.2 Alpha — Horizon Hotfix
 
-Use IPA build 4 with the EROFS from the same release. The bundle ID is `space.dksocial.lomirium`. Back up the stopped guest and import the new EROFS to keep the user disk. [Release downloads](https://github.com/ViahIsGit/Lomirium/releases/tag/v0.1.2-alpha)
+Use IPA build 4 with the EROFS from the same release. The bundle ID is `space.dksocial.lomirium`. Back up the stopped guest. Use **Settings → Storage → Import Compatible Image** to replace the EROFS and keep the user disk. [Release downloads](https://github.com/ViahIsGit/Lomirium/releases/tag/v0.1.2-alpha)
 
 - **Graphics.** Automatic probes VirtIO GPU through DRM and renders and swaps a GBM/EGL surface before choosing VirGL. On iPhone the shared Kernarium renderer uses Zink and KosmicKrisp over Metal. The guest can fall back to llvmpipe. Developer Tools displays the probe result.
 - **Performance.** Adaptive resolution uses up to 65% of the native scale with the interpreter or software rendering. Native resolution remains available. Lomirium enables the same host shader cache used by Andarium.

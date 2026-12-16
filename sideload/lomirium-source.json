@@ -19,6 +19,15 @@
       "category": "utilities",
       "versions": [
         {
+          "version": "0.1.2",
+          "buildVersion": "4",
+          "date": "2026-12-16",
+          "localizedDescription": "Horizon Hotfix build 4 adds DHCP DNS, native Wayland launchers for Morph and Settings, and four preinstalled ARM64 apps.",
+          "downloadURL": "https://github.com/ViahIsGit/Lomirium/releases/download/untagged-e621f52f3dcd29c2b9a4/Lomirium-0.1.2-alpha.ipa",
+          "size": 29867111,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "0.1.1",
           "buildVersion": "3",
           "date": "2026-12-16",
@@ -50,6 +59,15 @@
     }
   ],
   "news": [
+    {
+      "title": "Lomirium 0.1.2 Alpha — Horizon Hotfix",
+      "identifier": "lomirium-0.1.2-alpha-horizon",
+      "caption": "Horizon Hotfix build 4 adds DHCP DNS, native Wayland launchers for Morph and Settings, and four preinstalled ARM64 apps.",
+      "date": "2026-12-16",
+      "tintColor": "#8B5CF6",
+      "appID": "space.dksocial.lomirium",
+      "url": "https://github.com/ViahIsGit/Lomirium/releases/tag/v0.1.2-alpha"
+    },
     {
       "title": "Lomirium 0.1.1 Alpha — Horizon Hotfix",
       "identifier": "lomirium-0.1.1-alpha-horizon",
