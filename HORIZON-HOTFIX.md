@@ -8,7 +8,7 @@ A inspeção da EROFS publicada na build 3 encontrou `nameserver 127.0.0.53` em 
 
 A nova imagem aponta `/etc/resolv.conf` para a configuração que o NetworkManager gera em `/run`. O serviço migra os links de systemd-resolved e o arquivo antigo de DNS que traz apenas o stub do build. Preserva servidores configurados manualmente. A rede virtual usa a conexão ativa do iPhone.
 
-O Morph Browser usa Qt 6 e os Ajustes usam Qt 5. Os dois recebem a plataforma cliente Wayland e Mesa EGL pelos seus launchers. A mudança mantém o QtMir da sessão e o sandbox do WebEngine. A imagem inclui Galculator, Mousepad, Ristretto e Xarchiver por APT.
+O Morph Browser usa Qt 6 e os Ajustes usam Qt 5. Os dois recebem a plataforma cliente Wayland e Mesa EGL pelos seus launchers. O teste ARM64 reproduziu o erro de TLS estático dos Ajustes ao carregar o Libhybris, mesmo usando Wayland. O launcher dos Ajustes aplica a reserva de 16 KiB já usada na sessão Lomiri. O Morph conserva o sandbox do WebEngine. A imagem inclui Galculator, Mousepad, Ristretto e Xarchiver por APT.
 
 ## Diagnóstico
 

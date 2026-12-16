@@ -2,9 +2,16 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 set -eu
 case "${1:-}" in
-    morph-browser|lomiri-system-settings) app=$1; shift ;;
+    lomiri-system-settings)
+        # Settings still loads some HAL compatibility libraries with dlopen.
+        # Use the same static TLS budget as the Lomiri session.
+        export GLIBC_TUNABLES="${GLIBC_TUNABLES:+$GLIBC_TUNABLES:}glibc.rtld.optional_static_tls=16384"
+        ;;
+    morph-browser) ;;
     *) exit 64 ;;
 esac
+app=$1
+shift
 
 # Qt 5 Settings and Qt 6 WebEngine both have native Wayland clients in this
 # image. Keep mirserver reserved for the shell and keep Chromium sandboxed.
