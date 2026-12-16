@@ -2,6 +2,12 @@
 
 All notable changes to **Lomirium** by DKLabs are documented in this file.
 
+## [0.1.3-alpha] — Keyboard
+
+- Restore the app keyboard's requested focus when the guest display attaches and appears.
+- Release keyboard focus for sheets and retain the keyboard safe area in full-screen mode.
+- Enable the Ubuntu Touch on-screen keyboard with the virtual hardware keyboard present and migrate existing home preferences once.
+
 ## [0.1.2-alpha] — Horizon Hotfix
 
 - Use the DNS servers learned from virtual Ethernet DHCP. Migrate the old build-host stub resolver on existing data disks and preserve manual DNS settings.

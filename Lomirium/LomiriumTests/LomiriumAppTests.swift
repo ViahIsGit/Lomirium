@@ -11,7 +11,7 @@ final class LomiriumAppTests: XCTestCase {
         XCTAssertEqual(LomiriumIdentity.appName, "Lomirium")
         XCTAssertEqual(LomiriumIdentity.developer, "DKLabs")
         XCTAssertEqual(LomiriumIdentity.bundleIdentifier, "space.dksocial.lomirium")
-        XCTAssertEqual(LomiriumIdentity.version, "0.1.2-alpha")
+        XCTAssertEqual(LomiriumIdentity.version, "0.1.3-alpha")
         XCTAssertEqual(LomiriumIdentity.codename, "Horizon")
         XCTAssertEqual(LomiriumIdentity.guestAgentVsockPort, 5600)
     }

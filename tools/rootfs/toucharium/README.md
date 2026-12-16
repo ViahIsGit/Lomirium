@@ -44,3 +44,7 @@ This boots the exact `Toucharium-RootFS-arm64.erofs` with Toucharium's `tools/ro
 Add `--virgl` when running `test-qemu-boot.py` with a GL-capable GTK display. The harness uses `virtio-gpu-gl-pci` and records whether the Lomiri session opens. Without the option it exercises the 2D VirtIO GPU. Append `toucharium.swrender=1` to validate explicit software mode with a 3D device. The console and `/run/lomirium-egl-probe.log` identify the renderer. On iPhone, the host side is the shared Kernarium Zink/KosmicKrisp renderer documented in [Apple graphics support](../../../docs/graphics.md).
 
 `branding/launcher-logo.svg` follows `Branding/Lomirium-Horizon-Small.svg`. The light and dark About logos and Plymouth use the same Horizon emblem. The wallpaper, launcher accent and SuruDark settings are part of the guest’s branding defaults.
+
+Lomiri keeps its on-screen keyboard available with the virtual hardware
+keyboard present. An existing persistent home receives this setting once at
+shell startup, after which changes made by the user persist.

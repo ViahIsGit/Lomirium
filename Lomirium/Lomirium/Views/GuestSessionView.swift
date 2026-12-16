@@ -17,7 +17,10 @@ struct GuestSessionView: View {
             LomiriumTheme.oledBlack.ignoresSafeArea()
 
             GuestDisplayView(
-                keyboardVisible: $controller.virtualKeyboardVisible,
+                keyboardVisible: Binding(
+                    get: { controller.virtualKeyboardVisible && !controller.isAnySheetPresented },
+                    set: { controller.virtualKeyboardVisible = $0 }
+                ),
                 scale: controller.resolvedDisplayScale(),
                 accessibility: GuestDisplayAccessibility(
                     label: "Ubuntu Touch Display",
@@ -41,7 +44,7 @@ struct GuestSessionView: View {
                     controller.attachMetalView(metalView, geometry: geometry)
                 }
             )
-            .ignoresSafeArea(controller.configuration.fullscreenPreferred ? .all : [])
+            .ignoresSafeArea(.container, edges: controller.configuration.fullscreenPreferred ? .all : [])
 
             if controller.sessionState == .booting {
                 BootingOverlayCard(controller: controller)
@@ -60,6 +63,7 @@ struct GuestSessionView: View {
         .persistentSystemOverlays(controller.configuration.fullscreenPreferred && !showControlsBar ? .hidden : .automatic)
         .preferredColorScheme(.dark)
         .onDisappear {
+            controller.virtualKeyboardVisible = false
             controller.clearDetachedMetalViewIfIdle()
         }
         .sheet(

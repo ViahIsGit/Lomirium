@@ -108,7 +108,7 @@ struct GuestDisplayView: UIViewControllerRepresentable {
         controller.metalView.cancelTrackedTouches()
         controller.metalView.finishHostResize()
         controller.metalView.hardwareInput = nil
-        controller.metalView.resignFirstResponder()
+        controller.metalView.setKeyboardVisible(false)
     }
 }
 
@@ -148,6 +148,7 @@ final class GuestDisplayViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        metalView.restoreKeyboardFocus()
         guard sceneGeometryObservation == nil,
               let scene = view.window?.windowScene else { return }
         // An interactive window resize reports no transition of its own to
@@ -204,6 +205,7 @@ class GuestMetalView: MTKView, UIGestureRecognizerDelegate, UIPointerInteraction
     private var touchContacts = GuestTouchContacts<ObjectIdentifier>()
     private var guestContentSize: CGSize?
     private var hardwareFocusWanted = false
+    private var textKeyboardWanted: Bool?
     private var hoverRecognizer: UIHoverGestureRecognizer?
     private var scrollRecognizers: [UIPanGestureRecognizer] = []
     private var pointerInteraction: UIPointerInteraction?
@@ -378,10 +380,20 @@ class GuestMetalView: MTKView, UIGestureRecognizerDelegate, UIPointerInteraction
     }
 
     func setKeyboardVisible(_ visible: Bool) {
-        if visible {
-            becomeFirstResponder()
-        } else {
-            resignFirstResponder()
+        textKeyboardWanted = visible
+        restoreKeyboardFocus()
+    }
+
+    func restoreKeyboardFocus() {
+        // SwiftUI can request the keyboard before UIKit attaches the view.
+        if let visible = textKeyboardWanted {
+            if visible, window != nil, !isFirstResponder {
+                becomeFirstResponder()
+            } else if !visible, isFirstResponder {
+                resignFirstResponder()
+            }
+        } else if hardwareFocusWanted {
+            claimHardwareFocus()
         }
     }
 
@@ -549,6 +561,8 @@ class GuestMetalView: MTKView, UIGestureRecognizerDelegate, UIPointerInteraction
         if window == nil {
             cancelTrackedTouches()
             hardwareInput?.releaseAll()
+        } else if let textKeyboardWanted {
+            setKeyboardVisible(textKeyboardWanted)
         } else if hardwareFocusWanted {
             claimHardwareFocus()
         }

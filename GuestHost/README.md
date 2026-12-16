@@ -192,3 +192,7 @@ Kernarium passes none.
   not take. The background policy and the console are Kernarium's, and stay in
   `Kernarium/Kernarium/`.
 - A change here is a change to both applications: build and test both.
+
+The text keyboard keeps its requested visibility until the display joins a
+window and appears. A covering Lomirium sheet releases its keyboard focus and
+restores the requested visibility when dismissed.

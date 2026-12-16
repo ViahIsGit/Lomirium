@@ -82,3 +82,10 @@ uml_add_tooling_test(
         ${PROJECT_SOURCE_DIR}/tests/tooling/rootfs/test_desktop_images.py
     LABELS rootfs;audit
     TIMEOUT 30)
+
+uml_add_tooling_test(
+    NAME rootfs-toucharium-keyboard
+    COMMAND ${Python3_EXECUTABLE} -B
+        ${PROJECT_SOURCE_DIR}/tests/tooling/rootfs/test_toucharium_keyboard.py
+    LABELS rootfs;input
+    TIMEOUT 60)

@@ -1,0 +1,12 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+set -eu
+
+# Migrate the old false preference once for existing persistent home directories.
+# The virtual keyboard device can otherwise suppress Maliit on a touch-only host.
+state_dir="${XDG_CONFIG_HOME:-$HOME/.config}/lomirium"
+marker="$state_dir/osk-enabled-v1"
+[ ! -f "$marker" ] || exit 0
+gsettings set com.lomiri.Shell always-show-osk true
+mkdir -p "$state_dir"
+touch "$marker"

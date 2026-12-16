@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Lomirium OS Persistent Branding Layer
-# Maintained by DKLabs (Horizon — 0.1.2 Alpha)
+# Maintained by DKLabs (Horizon — 0.1.3 Alpha)
 #
 # Applies persistent, offline-first default branding to a Lomirium ARM64
 # Ubuntu Touch rootfs without breaking Ubuntu/UBports APT compatibility or
@@ -19,8 +19,8 @@ BRANDING_SRC="${BRANDING_SRC:-$SCRIPT_DIR/branding}"
 # Official Lomirium OS branding identity
 LOMIRIUM_DISPLAY_NAME="Lomirium OS"
 LOMIRIUM_DEVELOPER="DKLabs"
-LOMIRIUM_VERSION="0.1.2 Alpha"
-LOMIRIUM_VERSION_SEMVER="0.1.2-alpha"
+LOMIRIUM_VERSION="0.1.3 Alpha"
+LOMIRIUM_VERSION_SEMVER="0.1.3-alpha"
 LOMIRIUM_CODENAME="Horizon"
 LOMIRIUM_HOSTNAME="lomirium"
 LOMIRIUM_THEME="dark"
@@ -96,7 +96,7 @@ install -m 0644 "$BRANDING_SRC/lomirium-about-light.svg" "$ROOTFS$LOMIRIUM_BRAND
 install -m 0644 "$BRANDING_SRC/lomirium-horizon-oled.svg" "$ROOTFS$LOMIRIUM_BRANDING_DIR/lomirium-horizon-oled.svg"
 
 cat > "$ROOTFS$LOMIRIUM_BRANDING_DIR/CREDITS.txt" <<'EOF'
-Lomirium OS (0.1.2 Alpha — Horizon)
+Lomirium OS (0.1.3 Alpha — Horizon)
 Lomirium — Ubuntu Touch on iOS. Free and open source.
 Maintained by DKLabs
 
@@ -146,7 +146,7 @@ if [ -d "$SCHEMAS_DIR" ]; then
 light-mode=false
 background-picture-uri='${LOMIRIUM_WALLPAPER_URI}'
 usage-mode='Staged'
-always-show-osk=false
+always-show-osk=true
 
 [com.lomiri.Shell.Greeter]
 background-picture-uri='${LOMIRIUM_WALLPAPER_URI}'
@@ -197,7 +197,7 @@ cat > "$ROOTFS/etc/dconf/db/local.d/10-lomirium-branding" <<EOF
 light-mode=false
 background-picture-uri='${LOMIRIUM_WALLPAPER_URI}'
 usage-mode='Staged'
-always-show-osk=false
+always-show-osk=true
 
 [com/lomiri/shell/greeter]
 background-picture-uri='${LOMIRIUM_WALLPAPER_URI}'
@@ -431,7 +431,7 @@ Lomirium — Ubuntu Touch on iOS. Free and open source.
 EOF
 cat > "$ROOTFS/etc/motd" <<EOF
 
-  Lomirium OS 0.1.2 Alpha (Horizon) — by DKLabs
+  Lomirium OS 0.1.3 Alpha (Horizon) — by DKLabs
   Ubuntu Touch 24.04-2.x (UBports / Lomiri) · ARM64 Mainline Linux
   Free and open source. Runs locally and offline.
 

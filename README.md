@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Lomirium — Ubuntu Touch on iOS. Free and open source.</strong><br/>
-  <code>0.1.2-alpha</code> (Codename: <strong>Horizon</strong>) · Experimental Build · Maintained by <strong>DKLabs</strong><br/>
+  <code>0.1.3-alpha</code> (Codename: <strong>Horizon</strong>) · Experimental Build · Maintained by <strong>DKLabs</strong><br/>
   Bundle ID: <code>space.dksocial.lomirium</code> · License: <code>GPL-2.0-or-later</code>
 </p>
 
@@ -17,6 +17,10 @@
   <a href="UPSTREAM.md">Upstream Credits</a> ·
   <a href="CHECKPOINT.md">Checkpoint</a>
 </p>
+
+## 0.1.3 Alpha — Keyboard
+
+The app restores the on-screen keyboard focus when the guest display appears and leaves space for it. Ubuntu Touch keeps Maliit available with its virtual keyboard device, including a one-time migration for existing homes. Physical iPhone validation remains pending.
 
 ## 0.1.2 Alpha — Horizon Hotfix
 

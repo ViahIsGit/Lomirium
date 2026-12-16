@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Lomirium — Ubuntu Touch on iOS. Free and open source.</strong><br/>
-  Versão <code>0.1.2-alpha</code> (Codename: <strong>Horizon</strong>) · Build Experimental · Mantido pela <strong>DKLabs</strong><br/>
+  Versão <code>0.1.3-alpha</code> (Codename: <strong>Horizon</strong>) · Build Experimental · Mantido pela <strong>DKLabs</strong><br/>
   Bundle ID: <code>space.dksocial.lomirium</code> · Hostname: <code>lomirium</code> · Licença: <code>GPL-2.0-or-later</code>
 </p>
 
@@ -19,6 +19,10 @@
   <a href="UPSTREAM.md">Créditos Upstream</a> ·
   <a href="CHECKPOINT.md">Checkpoint</a>
 </p>
+
+## 0.1.3 Alpha — Teclado
+
+O app recupera o foco do teclado na tela quando a sessão aparece e reserva espaço para ele. O Ubuntu Touch mantém o Maliit disponível com o dispositivo de teclado virtual, incluindo uma migração única para instalações existentes. A validação em iPhone físico continua pendente.
 
 ## 0.1.2 Alpha — Horizon Hotfix
 
