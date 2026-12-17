@@ -53,3 +53,8 @@ shell startup, after which changes made by the user persist.
 The [Ember drawer](ember/README.md) provides a QML adaptation of the supplied
 EmberLauncher design, backed by Lomiri's installed application model. The
 rootfs builder installs it with a checked stock-shell backup for restoration.
+
+
+CI publishes the importable EROFS image in `lomirium-rootfs-erofs` with
+maximum ZIP compression. The TAR.ZST inspection archive is published in
+`lomirium-rootfs-archive`. Local import uses the extracted `.erofs` image.

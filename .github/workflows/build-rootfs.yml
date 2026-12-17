@@ -18,11 +18,17 @@ on:
         default: "v0.1.3-alpha"
         required: false
 
+      repack_run_id:
+        description: "Repackage an existing successful RootFS run without rebuilding"
+        type: string
+        default: ""
+
 permissions:
   contents: write
 
 jobs:
   build-and-publish-rootfs:
+    if: ${{ inputs.repack_run_id == '' }}
     name: Build Native ARM64 Ubuntu Touch RootFS & Attach to Release
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
@@ -136,15 +142,25 @@ jobs:
           print(f"Synced manifest: EROFS={erofs_size} ({erofs_sha}), TAR.ZST={tar_size} ({tar_sha}), pkgs={pkg_count}")
           PY
 
-      - name: Upload system image and archive
+      - name: Prepare image-only checksum
+        working-directory: .build/toucharium-rootfs
+        run: sha256sum Lomirium-RootFS-arm64.erofs > SHA256SUMS.erofs
+
+      - name: Upload image for local import
         uses: actions/upload-artifact@v4
         with:
-          name: lomirium-rootfs-arm64
+          name: lomirium-rootfs-erofs
           path: |
             .build/toucharium-rootfs/Lomirium-RootFS-arm64.erofs
-            .build/toucharium-rootfs/Lomirium-RootFS-arm64.tar.zst
-            .build/toucharium-rootfs/SHA256SUMS.rootfs
-            .build/toucharium-rootfs/rootfs-manifest.json
+            .build/toucharium-rootfs/SHA256SUMS.erofs
+          compression-level: 9
+          retention-days: 7
+
+      - name: Upload source filesystem archive separately
+        uses: actions/upload-artifact@v4
+        with:
+          name: lomirium-rootfs-archive
+          path: .build/toucharium-rootfs/Lomirium-RootFS-arm64.tar.zst
           compression-level: 0
           retention-days: 7
 
@@ -176,3 +192,38 @@ jobs:
             .build/toucharium-rootfs/installed-packages.tsv
             .build/toucharium-rootfs/rootfs-manifest.json
           retention-days: 30
+
+
+  compact-existing-rootfs:
+    if: ${{ inputs.repack_run_id != '' }}
+    name: Compact existing verified RootFS download
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Download the previously built image and archive
+        uses: actions/download-artifact@v4
+        with:
+          name: lomirium-rootfs-arm64
+          path: repack
+          run-id: ${{ inputs.repack_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Verify original checksums and prepare image-only package
+        working-directory: repack
+        run: |
+          sha256sum --check SHA256SUMS.rootfs
+          sha256sum Lomirium-RootFS-arm64.erofs > SHA256SUMS.erofs
+
+      - name: Upload compact image-only download
+        uses: actions/upload-artifact@v4
+        with:
+          name: lomirium-rootfs-erofs
+          path: |
+            repack/Lomirium-RootFS-arm64.erofs
+            repack/SHA256SUMS.erofs
+          compression-level: 9
+          retention-days: 7
+          if-no-files-found: error
