@@ -1,0 +1,7 @@
+Arcticons Icon Pack
+https://github.com/Arcticons-Team/Arcticons
+
+The vector icons bundled in assets/arcticons/ and downloaded on demand from the official Arcticons repository are created by the Arcticons Team and contributors and are licensed under the Creative Commons Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0).
+
+License text: https://creativecommons.org/licenses/by-sa/4.0/
+Source repository: https://github.com/Arcticons-Team/Arcticons

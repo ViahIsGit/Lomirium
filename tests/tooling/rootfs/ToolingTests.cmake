@@ -89,3 +89,22 @@ uml_add_tooling_test(
         ${PROJECT_SOURCE_DIR}/tests/tooling/rootfs/test_toucharium_keyboard.py
     LABELS rootfs;input
     TIMEOUT 60)
+
+find_program(EMBER_QML_TEST_RUNNER qmltestrunner)
+if(EMBER_QML_TEST_RUNNER)
+    uml_add_tooling_test(
+        NAME rootfs-ember-drawer
+        COMMAND ${EMBER_QML_TEST_RUNNER} -input
+            ${PROJECT_SOURCE_DIR}/tests/tooling/rootfs/ember -o -,txt
+        LABELS rootfs;input
+        TIMEOUT 60)
+    set_tests_properties(rootfs-ember-drawer PROPERTIES
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+endif()
+
+uml_add_tooling_test(
+    NAME rootfs-ember-installation
+    COMMAND ${Python3_EXECUTABLE} -B
+        ${PROJECT_SOURCE_DIR}/tests/tooling/rootfs/test_ember_install.py
+    LABELS rootfs
+    TIMEOUT 60)

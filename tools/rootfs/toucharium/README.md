@@ -48,3 +48,8 @@ Add `--virgl` when running `test-qemu-boot.py` with a GL-capable GTK display. Th
 Lomiri keeps its on-screen keyboard available with the virtual hardware
 keyboard present. An existing persistent home receives this setting once at
 shell startup, after which changes made by the user persist.
+
+
+The [Ember drawer](ember/README.md) provides a QML adaptation of the supplied
+EmberLauncher design, backed by Lomiri's installed application model. The
+rootfs builder installs it with a checked stock-shell backup for restoration.

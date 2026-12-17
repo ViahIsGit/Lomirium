@@ -214,6 +214,7 @@ TOUCHARIUM_CORE_PKGS=(
     libnss-extrausers accountsservice polkitd upower
     mesa-utils mesa-utils-bin libegl-mesa0 libgles2 libgl1-mesa-dri mesa-vulkan-drivers
     libgbm1 libdrm2 xwayland wl-clipboard
+    qml-module-qtquick-controls2
     fonts-ubuntu fonts-dejavu-core fonts-noto-color-emoji fonts-liberation
     python3 python3-dbus python3-gi python3-requests
 )
@@ -411,6 +412,7 @@ chown -R 32011:32011 /home/phablet
 echo "=== [6/8] Installing Toucharium mainline overlay, persistent branding & virtual hardware services ==="
 rsync -aK "$SCRIPT_DIR/overlay/" "$ROOTFS/"
 python3 "$SCRIPT_DIR/patch-session.py" "$ROOTFS"
+python3 "$SCRIPT_DIR/ember/install.py" --root "$ROOTFS"
 chmod 0755 "$ROOTFS/usr/local/bin/toucharium-agent" "$ROOTFS/usr/local/libexec/toucharium-device-init"
 
 # Apply persistent Lomirium OS branding (Horizon — 0.1.2 Alpha by DKLabs)
