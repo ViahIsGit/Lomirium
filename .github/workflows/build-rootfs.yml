@@ -61,12 +61,23 @@ jobs:
 
       - name: Load Ember using the built rootfs native Lomiri modules
         run: |
-          sudo unshare --mount --propagation private bash -euc '
+          if sudo unshare --mount --propagation private bash -euc '
             rootfs=.build/toucharium-rootfs/work/rootfs
             mount --rbind /dev "$rootfs/dev"
             trap "umount --recursive .build/toucharium-rootfs/work/rootfs/dev" EXIT
             python3 tools/rootfs/toucharium/ember/smoke_test.py --root "$rootfs"
-          '
+          ' > /tmp/ember-native.log 2>&1; then
+            cat /tmp/ember-native.log
+          else
+            cat /tmp/ember-native.log
+            python3 - <<'PYERROR'
+          from pathlib import Path
+          log = Path("/tmp/ember-native.log").read_text()[-5000:]
+          message = log.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+          print("::error title=Native Ember shell test::" + message)
+          PYERROR
+            exit 1
+          fi
 
       - name: Verify EROFS & TAR.ZST integrity
         run: |
