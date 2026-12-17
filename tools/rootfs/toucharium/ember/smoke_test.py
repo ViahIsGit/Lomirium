@@ -25,7 +25,7 @@ def check(root):
             (scratch / "probe.qml").write_bytes(probe.read_bytes())
             guest = "/" + scratch.relative_to(root).as_posix()
             environment = {
-                "PATH": "/usr/bin:/bin",
+                "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
                 "LC_ALL": "C.UTF-8",
                 "QT_QPA_PLATFORM": "offscreen",
                 "QT_QUICK_BACKEND": "software",
