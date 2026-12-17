@@ -18,6 +18,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Lomirium Ember adapter for the installed Lomiri application model.
 import QtQuick 2.15
+import Lomiri.Components 1.3
 import QtQml.Models 2.15
 import Lomiri.Launcher 0.1
 import "Ember"

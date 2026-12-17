@@ -33,7 +33,7 @@ jobs:
       - name: Validate iOS project C-ABI symbols and run boot and resolver tests
         run: |
           python3 tools/rootfs/toucharium/validate-ios-project.py
-          python3 -m unittest tests/tooling/rootfs/test_ember_install.py -v tests/tooling/rootfs/test_toucharium_keyboard.py tests/tooling/rootfs/test_boot_ramdisk_persist.py tests/tooling/rootfs/test_lomirium_resolver.py
+          python3 -m unittest -v tests/tooling/rootfs/test_ember_install.py tests/tooling/rootfs/test_toucharium_keyboard.py tests/tooling/rootfs/test_boot_ramdisk_persist.py tests/tooling/rootfs/test_lomirium_resolver.py
 
       - name: Install native ARM64 RootFS build tools
         run: |
