@@ -214,7 +214,7 @@ TOUCHARIUM_CORE_PKGS=(
     libnss-extrausers accountsservice polkitd upower
     mesa-utils mesa-utils-bin libegl-mesa0 libgles2 libgl1-mesa-dri mesa-vulkan-drivers
     libgbm1 libdrm2 xwayland wl-clipboard
-    qml-module-qtquick-controls2
+    qml-module-qtquick-controls2 qmlscene
     fonts-ubuntu fonts-dejavu-core fonts-noto-color-emoji fonts-liberation
     python3 python3-dbus python3-gi python3-requests
 )

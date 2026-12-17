@@ -59,6 +59,11 @@ jobs:
           mkdir -p .build/toucharium-rootfs
           sudo -E bash tools/rootfs/toucharium/build-rootfs.sh
 
+      - name: Load Ember using the built rootfs native Lomiri modules
+        run: |
+          sudo python3 tools/rootfs/toucharium/ember/smoke_test.py \
+            --root .build/toucharium-rootfs/work/rootfs
+
       - name: Verify EROFS & TAR.ZST integrity
         run: |
           ls -lh .build/toucharium-rootfs/Lomirium-RootFS-arm64.erofs .build/toucharium-rootfs/Lomirium-RootFS-arm64.tar.zst

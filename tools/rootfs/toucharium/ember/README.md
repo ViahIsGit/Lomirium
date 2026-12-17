@@ -13,7 +13,10 @@ the adapter before building another image.
 
 Qt 5's `qmltestrunner -input tests/tooling/rootfs/ember` exercises search,
 categories, app activation and model updates. The host-side tests use fixture
-apps. Physical-device validation remains required for the complete shell.
+apps. The ARM64 build also runs `smoke_test.py --root <rootfs>` with the actual
+installed Lomiri modules and a private D-Bus session. It requires the drawer
+to load, enumerate applications and emit the selected native application id.
+Physical-device validation remains required for the complete shell.
 
 Android widgets, Android icon-pack APIs and the Groq organizer require their
 own Ubuntu implementations. The existing Lomiri status panel and running-app
