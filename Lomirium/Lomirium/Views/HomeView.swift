@@ -9,6 +9,14 @@ import LomiriumCore
 struct HomeView: View {
     @Bindable var controller: LomiriumRuntimeController
 
+    // Local imports have a digest-based ID. Match the released bytes too.
+    private static let bundledImageSHA: String? = {
+        guard let url = Bundle.main.url(forResource: "ztos-manifest", withExtension: "json"),
+              let data = try? Data(contentsOf: url),
+              let releases = try? RootFSManifest.ztOSReleases(from: data) else { return nil }
+        return releases.first?.sha256
+    }()
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -20,6 +28,21 @@ struct HomeView: View {
                     }
 
                     if let system = controller.installedSystem {
+                        if system.releaseID != "ztos-arm64-\(LomiriumIdentity.version)",
+                           Self.bundledImageSHA != system.rootfsSHA256,
+                           controller.downloadManager.interruptedJournal == nil,
+                           !controller.sessionState.isActive {
+                            Button {
+                                controller.presentSheet(.setupWizard)
+                            } label: {
+                                Label("Update ztOS · Keep data", systemImage: "arrow.down.circle")
+                                    .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(LomiriumTheme.accentPurple)
+                            .disabled(controller.isStorageOperationBusy || controller.isPreparingJIT ||
+                                      controller.isWaitingForJITProvider)
+                        }
                         if controller.lastPreviewImage != nil {
                             sessionPreviewCard(system: system)
                         } else if case .failed(let message) = controller.sessionState {
@@ -174,6 +197,7 @@ struct HomeView: View {
                 Button("Resume Setup") {
                     controller.presentSheet(.setupWizard)
                 }
+                .disabled(controller.sessionState.isActive || controller.isStorageOperationBusy)
                 .buttonStyle(.borderedProminent)
                 .tint(LomiriumTheme.accentPurple)
 

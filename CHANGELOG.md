@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1-alpha · Horizon · Fuji · build 7
+
+- Show virtual Ethernet in the guest status bar, action centre and Settings. Use the iPhone's active connection via Kernarium. Display IPv4, gateway and DNS and offer a bounded reconnection.
+- Replace the Galaxy S9 About page with Zyrium, DKLabs and ztOS credits plus live Linux, CPU, memory, graphics and uptime fields.
+- Use the original Fuji PNG and the new mountain SVG in the guest and app. Keep the existing wallpaper path for upgraded installations.
+- Show the active iOS network type, guard the image update against a concurrent boot and keep the existing user disk. Only resume a download with a matching image URL and hash.
+
 ## 0.2.0-alpha · Zyrium · Horizon · build 6
 
 - Rename the project, app and release assets to Zyrium. Retain the iOS bundle ID, Kernarium, external JIT support and SwiftUI keyboard improvements.

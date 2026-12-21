@@ -57,11 +57,18 @@ final class RootFSDownloadManager: NSObject {
 
         if let remoteURL {
             do {
-                let (data, response) = try await URLSession.shared.data(from: remoteURL)
+                let request = URLRequest(url: remoteURL, cachePolicy: .reloadIgnoringLocalCacheData,
+                                         timeoutInterval: 15)
+                let (data, response) = try await URLSession.shared.data(for: request)
                 if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
                     throw URLError(.badServerResponse)
                 }
-                let releases = try RootFSManifest.ztOSReleases(from: data)
+                // A stale CDN response can point a new app back to the old desktop.
+                // Keep this build's bundled image available during a rollout.
+                let releases = try RootFSManifest.ztOSReleases(from: data).filter {
+                    $0.minimumLomiriumVersion.compare(LomiriumIdentity.version, options: .numeric) != .orderedAscending
+                }
+                guard !releases.isEmpty else { throw RootFSManifestError.emptyReleaseList }
                 availableReleases = releases
                 if selectedRelease == nil {
                     selectedRelease = releases.first
@@ -98,7 +105,15 @@ final class RootFSDownloadManager: NSObject {
 
         do {
             try storage.ensureDirectories()
-            let resumeData = try? Data(contentsOf: storage.downloadResumeDataURL)
+            // A previous download can refer to a different release even when
+            // the underlying ztOS version and filename are unchanged.
+            let previous = storage.loadInstallJournal()?.release
+            let sameImage = previous?.sha256 == release.sha256 && previous?.downloadURL == release.downloadURL
+            if !sameImage {
+                try? FileManager.default.removeItem(at: storage.downloadResumeDataURL)
+                bytesWritten = 0
+            }
+            let resumeData = sameImage ? (try? Data(contentsOf: storage.downloadResumeDataURL)) : nil
             let journal = InstallationJournal(
                 release: release,
                 currentStep: .download,

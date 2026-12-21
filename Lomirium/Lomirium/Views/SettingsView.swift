@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import SwiftUI
+import Network
 import LomiriumCore
 import UniformTypeIdentifiers
 
@@ -17,6 +18,7 @@ struct SettingsView: View {
     @State private var resetPhraseInput = ""
     @State private var showReinstallConfirm = false
     @State private var diskResizeGiB: Double = Double(LomiriumMachineConfiguration.defaultDiskGiB)
+    @State private var hostConnection = "Checking…"
     @State private var feedbackMessage: String?
 
     var body: some View {
@@ -416,13 +418,35 @@ struct SettingsView: View {
     // MARK: - 6. Network
     private var networkSection: some View {
         Section {
-            LabeledContent("Guest Networking", value: "User-mode SLiRP (Virtio-Net)")
+            LabeledContent("iPhone connection", value: hostConnection)
+                .task {
+                    let updates = AsyncStream<String> { stream in
+                        let monitor = NWPathMonitor()
+                        monitor.pathUpdateHandler = { path in
+                            if path.status != .satisfied {
+                                stream.yield("No active connection")
+                            } else if path.usesInterfaceType(.wifi) {
+                                stream.yield("Wi-Fi")
+                            } else if path.usesInterfaceType(.cellular) {
+                                stream.yield("Mobile data")
+                            } else if path.usesInterfaceType(.wiredEthernet) {
+                                stream.yield("Ethernet")
+                            } else {
+                                stream.yield("Other network")
+                            }
+                        }
+                        stream.onTermination = { _ in monitor.cancel() }
+                        monitor.start(queue: DispatchQueue(label: "zyrium.host-connection"))
+                    }
+                    for await connection in updates { hostConnection = connection }
+                }
+            LabeledContent("ztOS adapter", value: "Virtual Ethernet · DHCP")
             LabeledContent("Offline Boot", value: "Supported after install")
             LabeledContent("Host-Guest Bridge", value: "AF_VSOCK port \(LomiriumIdentity.guestAgentVsockPort)")
         } header: {
             Label("Network", systemImage: "network")
         } footer: {
-            Text("ztOS connects automatically through virtual Ethernet. It uses the iPhone’s current connection, including cellular data when iOS switches away from Wi-Fi.")
+            Text("Choose Wi-Fi in iPhone Settings. ztOS follows the active iOS connection and may use mobile data. In ztOS, open Settings → Ethernet to inspect or renew the link.")
         }
     }
 

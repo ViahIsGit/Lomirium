@@ -22,7 +22,7 @@ on:
       release_tag:
         description: "GitHub Release tag to attach the built IPA & checksums"
         type: string
-        default: "v0.2.0-alpha"
+        default: "v0.2.1-alpha"
 
 permissions:
   contents: write
@@ -403,8 +403,8 @@ jobs:
           done
 
           cp -R "$APP_BUNDLE" .build/ipa-staging/Payload/Zyrium.app
-          (cd .build/ipa-staging && zip -qry "../release/Zyrium-0.2.0-alpha.ipa" Payload)
-          (cd .build/release && shasum -a 256 Zyrium-0.2.0-alpha.ipa > SHA256SUMS.ios)
+          (cd .build/ipa-staging && zip -qry "../release/Zyrium-0.2.1-alpha.ipa" Payload)
+          (cd .build/release && shasum -a 256 Zyrium-0.2.1-alpha.ipa > SHA256SUMS.ios)
           ls -lh .build/release/
           cat .build/release/SHA256SUMS.ios
 
@@ -418,21 +418,21 @@ jobs:
         with:
           name: zyrium-ios-ipa
           path: |
-            .build/release/Zyrium-0.2.0-alpha.ipa
+            .build/release/Zyrium-0.2.1-alpha.ipa
             .build/release/SHA256SUMS.ios
           retention-days: 30
 
-      - name: Attach IPA & checksums to GitHub Release v0.2.0-alpha
+      - name: Attach IPA & checksums to GitHub Release v0.2.1-alpha
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag || 'v0.2.0-alpha' }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'v0.2.1-alpha' }}
         run: |
           target="$(gh release view "$RELEASE_TAG" --json isDraft,targetCommitish \
             --jq 'select(.isDraft).targetCommitish' 2>/dev/null || true)"
           if [ "$target" = "$GITHUB_SHA" ]; then
             gh release upload "$RELEASE_TAG" \
-              .build/release/Zyrium-0.2.0-alpha.ipa \
+              .build/release/Zyrium-0.2.1-alpha.ipa \
               .build/release/SHA256SUMS.ios \
               --clobber
           fi

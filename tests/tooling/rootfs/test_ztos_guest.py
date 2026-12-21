@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Offline protocol and session tests for the Zyrium ztOS guest."""
+import hashlib
 import json
 import os
 from pathlib import Path
 import runpy
+import shutil
+import sys
 import subprocess
 import tempfile
 import unittest
@@ -77,6 +80,60 @@ class ZyriumDistributionTest(unittest.TestCase):
                      ROOT / "tools/rootfs/toucharium/branding/launcher-logo.svg"):
             self.assertEqual(path.read_bytes(), source, str(path))
 
+    def test_wallpaper_integrity(self):
+        source = (ROOT / "Branding/Zyrium-Horizon.png").read_bytes()
+        self.assertEqual(hashlib.sha256(source).hexdigest(),
+                         "12efa9f13fb746e5d0c558b3e21a0baf57fda7ebbcd515c289baf5411a07cb35")
+        self.assertEqual(source, (ROOT / "Lomirium/Lomirium/Assets/Assets.xcassets/"
+                                 "ZyriumHorizon.imageset/Zyrium-Horizon.png").read_bytes())
+
+    @unittest.skipUnless(sys.platform == "linux" and shutil.which("cc"), "Linux Ethernet probe")
+    def test_ethernet_requires_default_route_and_live_address(self):
+        # Feed synthetic Linux routing data to the exact header used by both guest binaries.
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            header = (ROOT / "tools/rootfs/ztos/zyrium-link.h").read_text()
+            (work / "zyrium-link.h").write_text(header.replace("/proc/net/route", "routes"))
+            (work / "probe.c").write_text(r"""
+#define _GNU_SOURCE
+#include <ifaddrs.h>
+#include <stdlib.h>
+#include <arpa/inet.h>
+#include <net/if.h>
+static struct sockaddr_in ipv4 = { .sin_family = AF_INET };
+static struct ifaddrs adapter = { .ifa_addr = (struct sockaddr *)&ipv4 };
+static int fixture(struct ifaddrs **list) {
+    *list = &adapter;
+    return 0;
+}
+#define getifaddrs fixture
+#define freeifaddrs(list) ((void)(list))
+#include "zyrium-link.h"
+int main(int argc, char **argv) {
+    if (argc != 3) return 1;
+    adapter.ifa_name = argv[1];
+    adapter.ifa_flags = IFF_UP | (atoi(argv[2]) ? IFF_RUNNING : 0);
+    inet_pton(AF_INET, "192.0.2.47", &ipv4.sin_addr);
+    struct zyrium_link link = zyrium_ethernet();
+    printf("%s %s %s", link.device, link.address, link.gateway);
+    return 0;
+}
+""")
+            subprocess.run(["cc", "-std=c11", "-Wall", "-Werror", "probe.c", "-o", "probe"],
+                           check=True, cwd=work)
+            for name, running, dest, flags, active in [
+                    ("eth0", True, "00000000", "0003", True),
+                    ("enp0s4", True, "00000000", "0003", True),
+                    ("eth0", False, "00000000", "0003", False),
+                    ("waydroid0", True, "00000000", "0003", False),
+                    ("eth0", True, "00000000", "0000", False),
+                    ("eth0", True, "000200C0", "0001", False)]:
+                with self.subTest(name=name, running=running, dest=dest, flags=flags):
+                    (work / "routes").write_text(f"{name} {dest} 010200C0 {flags} 0 0 50 00000000\n")
+                    actual = subprocess.check_output(["./probe", name, str(int(running))],
+                                                     text=True, cwd=work).strip()
+                    self.assertEqual(actual, f"{name} 192.0.2.47 192.0.2.1" if active else "")
+
     def test_release_feeds_agree(self):
         for filename, directory in (("ztos-manifest.json", "manifests"),
                                     ("lomirium-source.json", "sideload")):
@@ -87,7 +144,10 @@ class ZyriumDistributionTest(unittest.TestCase):
         self.assertEqual(app["bundleIdentifier"], "space.dksocial.lomirium")
         self.assertEqual(guest["architecture"], "arm64")
         self.assertEqual(guest["format"], "erofs")
-        for url in (guest["erofsURL"], guest["tarZst"]["url"], app["versions"][0]["downloadURL"]):
+        # The IPA feed follows the image catalog once the macOS build supplies the size.
+        current = app["versions"][0]
+        self.assertIn(f"/releases/download/v{current['version']}-alpha/", current["downloadURL"])
+        for url in (guest["erofsURL"], guest["tarZst"]["url"]):
             self.assertIn(f"/releases/download/v{guest['lomiriumVersion']}/", url)
         self.assertTrue(guest["erofsURL"].endswith("/" + guest["filename"]))
         self.assertRegex(guest["sha256"], "^[0-9a-f]{64}$")

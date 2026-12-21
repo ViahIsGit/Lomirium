@@ -1,16 +1,18 @@
-# Building Zyrium 0.2.0 Alpha
+# Building Zyrium 0.2.1 Alpha
 
 ## ztOS userspace
 
 The [Linux ARM64 workflow](.github/workflows/build-rootfs.yml) uses Ubuntu 24.04 ARM64 with sudo, loop devices and 16 GiB or more free workspace. Install the native dependencies listed in that workflow. From the repository root, run as an ordinary user.
 
 ```sh
-export RELEASE_TAG=v0.2.0-alpha GITHUB_REPOSITORY=ViahIsGit/Lomirium
+export RELEASE_TAG=v0.2.1-alpha GITHUB_REPOSITORY=ViahIsGit/Lomirium
 tools/rootfs/ztos/build.sh
 (cd .build/ztos && sha256sum -c SHA256SUMS.rootfs)
 ```
 
 The script verifies a pinned upstream VM disk, works on the temporary copy, and packages the second partition. It needs no iPhone data or Apple credentials. It writes the verified EROFS, companion archive, package inventory, hashes and catalog to `.build/ztos/`. The [technical notes](ZTOS.md) explain the storage and boot layout.
+
+The [desktop builder](tools/rootfs/ztos/build-desktop.sh) checks out the upstream ztMETRO revision matching the disk and applies [the desktop patch](tools/rootfs/ztos/desktop.patch). It uses the host compiler, Git and Wayland scanner with the guest's ARM64 headers, protocol files and libraries. The VM mount stays noexec. The source of the shared route check and both Settings pages lives in [zyrium-link.h](tools/rootfs/ztos/zyrium-link.h) and [zyrium-pages.h](tools/rootfs/ztos/zyrium-pages.h).
 
 For a new release, place the generated `ztos-manifest.json` under both `manifests/` and `Distribution/` before building iOS. Keep the old `rootfs-manifest.json` for existing Ubuntu clients. Set the matching release tag in both workflows. The asset steps only upload from main to a draft targeting the current commit. When staging iOS, move that draft to the app commit after the image is attached.
 
@@ -53,7 +55,7 @@ The [iOS workflow](.github/workflows/build-ios.yml) builds the boot base on Linu
      CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
    mkdir -p .build/ipa/Payload
    cp -R .build/Zyrium.xcarchive/Products/Applications/Zyrium.app .build/ipa/Payload/
-   (cd .build/ipa && zip -qry ../Zyrium-0.2.0-alpha.ipa Payload)
+   (cd .build/ipa && zip -qry ../Zyrium-0.2.1-alpha.ipa Payload)
    ```
    Unsigned IPAs are **not directly installable** until signed with AltStore, SideStore, Sideloadly, or your own Apple Developer certificate.
 

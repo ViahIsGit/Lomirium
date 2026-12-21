@@ -557,7 +557,8 @@ final class LomiriumRuntimeController {
     }
 
     func startGuest(recoveryMode: Bool = false) {
-        guard !isStorageOperationBusy, !isPreparingJIT else { return }
+        guard !isStorageOperationBusy, !isPreparingJIT,
+              !downloadManager.isDownloading, !downloadManager.isVerifying else { return }
         guard !sessionState.isActive else {
             showGuestSession = true
             return

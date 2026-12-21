@@ -35,7 +35,8 @@ struct SetupWizardView: View {
                 .padding(16)
             }
             .background(LomiriumTheme.oledBlack.ignoresSafeArea())
-            .navigationTitle("ztOS Setup")
+            .navigationTitle(controller.installedSystem == nil ? "ztOS Setup" : "Update ztOS")
+            .interactiveDismissDisabled(downloader.isDownloading || downloader.isVerifying)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -116,34 +117,40 @@ struct SetupWizardView: View {
                 }
             }
 
-            if controller.hasLegacyInstallation {
+            if controller.hasLegacyInstallation && controller.installedSystem == nil {
                 Label("Your Ubuntu Touch installation stays separate. Zyrium starts with a new ztOS disk. Personal files are not copied automatically.", systemImage: "externaldrive.badge.checkmark")
                     .font(.footnote)
                     .foregroundStyle(LomiriumTheme.textSecondary)
             }
 
-            // Virtual disk allocation slider
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Persistent Virtual Disk")
-                        .font(.subheadline.weight(.semibold))
-                    Spacer()
-                    Text("\(Int(diskSizeGiB)) GiB")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(LomiriumTheme.accentPurple)
-                }
-                Slider(
-                    value: $diskSizeGiB,
-                    in: Double(LomiriumMachineConfiguration.minimumDiskGiB)...64,
-                    step: 2
-                )
-                .tint(LomiriumTheme.accentPurple)
-                Text("Sparse ext4 storage for user data, settings, and ztOS applications. Only consumes space actually written.")
-                    .font(.caption)
+            if controller.installedSystem != nil {
+                Label("The verified image replaces the system only. Your existing data disk, apps and personal files stay in place. Back up before updating.", systemImage: "externaldrive.badge.checkmark")
+                    .font(.footnote)
                     .foregroundStyle(LomiriumTheme.textSecondary)
+            } else {
+                // Virtual disk allocation slider
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Persistent Virtual Disk")
+                            .font(.subheadline.weight(.semibold))
+                        Spacer()
+                        Text("\(Int(diskSizeGiB)) GiB")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(LomiriumTheme.accentPurple)
+                    }
+                    Slider(
+                        value: $diskSizeGiB,
+                        in: Double(LomiriumMachineConfiguration.minimumDiskGiB)...64,
+                        step: 2
+                    )
+                    .tint(LomiriumTheme.accentPurple)
+                    Text("Sparse ext4 storage for user data, settings, and ztOS applications. Only consumes space actually written.")
+                        .font(.caption)
+                        .foregroundStyle(LomiriumTheme.textSecondary)
+                }
+                .padding(14)
+                .touchariumGlassCard(cornerRadius: 18)
             }
-            .padding(14)
-            .touchariumGlassCard(cornerRadius: 18)
 
             if let localImportError {
                 Label(localImportError, systemImage: "exclamationmark.triangle.fill")
@@ -153,6 +160,7 @@ struct SetupWizardView: View {
 
             if let release = downloader.selectedRelease {
                 Button {
+                    guard !controller.sessionState.isActive, !controller.isStorageOperationBusy else { return }
                     controller.configuration.virtualDiskGiB = UInt32(diskSizeGiB)
                     controller.saveConfiguration()
                     downloader.startOrResumeDownload(
@@ -162,13 +170,15 @@ struct SetupWizardView: View {
                         controller.markInstallCompleted(metadata)
                     }
                 } label: {
-                    Label("Download & Install \(release.version)", systemImage: "arrow.down.circle.fill")
+                    Label(controller.installedSystem == nil ? "Download & Install \(release.version)" : "Update to Zyrium \(release.minimumLomiriumVersion)", systemImage: "arrow.down.circle.fill")
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(LomiriumTheme.accentPurple)
+                .disabled(controller.sessionState.isActive || controller.isStorageOperationBusy ||
+                          controller.installedSystem?.rootfsSHA256 == release.sha256)
                 .accessibilityIdentifier("toucharium.wizard.downloadButton")
             }
 
@@ -213,7 +223,7 @@ struct SetupWizardView: View {
                     Text("\(release.version) • \(release.systemBase) • \(ByteCountFormatter.string(fromByteCount: release.sizeBytes, countStyle: .file))")
                         .font(.caption)
                         .foregroundStyle(LomiriumTheme.textSecondary)
-                    Text(release.classification.displayBadge)
+                    Text("Zyrium \(release.minimumLomiriumVersion) · \(release.classification.displayBadge)")
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(LomiriumTheme.accentOrange)
                     Text(release.releaseNotes)
