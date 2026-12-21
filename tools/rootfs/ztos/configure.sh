@@ -22,6 +22,23 @@ test -e usr/lib/systemd/systemd
 rm -rf boot/* usr/lib/modules/* var/cache/pacman/pkg/* var/lib/pacman/local/linux-aarch64-[0-9]*
 rm -f etc/machine-id var/lib/dbus/machine-id etc/ssh/ssh_host_* var/lib/systemd/random-seed
 : > etc/machine-id
+# The phone hook remounts / as if it were ext4. Our / is overlayfs.
+# Flush the underlying persistent mount and let systemd unmount the layers.
+cat > usr/lib/systemd/system-shutdown/ztos-root-ro <<'SH'
+#!/bin/sh
+sync
+if [ -d /.uml-state ]; then
+    sync -f /.uml-state || sync
+fi
+SH
+chown 0:0 usr/lib/systemd/system-shutdown/ztos-root-ro
+chmod 0755 usr/lib/systemd/system-shutdown/ztos-root-ro
+# wlroots opens renderD* directly even on llvmpipe. Restrict access to
+# the session user via the render group rather than world-writable DRM.
+# Apply at image build time. A boot-time sysusers pass may be skipped on
+# preconfigured VM images with an existing /etc/.updated stamp.
+echo 'm zerone render' | systemd-sysusers --root="$root" -
+grep -E '^render:[^:]*:[0-9]+:([^,]+,)*zerone(,|$)' etc/group
 echo '# Root and persistent data mounted by Kernarium.' > etc/fstab
 install -Dm755 "$2" usr/libexec/lomirium-probe-virgl
 install -Dm755 "$shared/usr/local/libexec/toucharium-device-init" usr/local/libexec/toucharium-device-init
@@ -52,7 +69,8 @@ ln -sfn /usr/lib/systemd/system/NetworkManager.service "$units/multi-user.target
 for unit in sshd.service sshd.socket ztos-update-{apply,check}.service ztos-update-check.timer \
     ztos-waydroid-{images,boot,network}.service waydroid-container.service zrnperfd.service \
     sleep.target suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target \
-    NetworkManager-wait-online.service systemd-resolved.service; do
+    NetworkManager-wait-online.service systemd-resolved.service \
+    systemd-resolved-monitor.socket systemd-resolved-varlink.socket; do
     ln -sfn /dev/null "$units/$unit"
 done
 mkdir -p etc/systemd/user
@@ -66,6 +84,20 @@ sed -i 's/^hosts:.*/hosts: files dns myhostname/' etc/nsswitch.conf
 # bars by default. The guest can change these choices in Settings.
 install -Dm644 "$here/../../../Branding/Zyrium-Horizon.png" usr/local/share/backgrounds/ztos/Zyrium.png
 install -Dm644 "$here/../../../Branding/Zyrium-Mark.svg" usr/share/icons/hicolor/scalable/apps/zyrium.svg
+# ztMETRO looks up this distribution icon at a hard-coded path.
+# Bind the new mark only for the graphical session, leaving Arch files intact.
+cat >> "$units/greetd.service.d/lomirium.conf" <<'UNIT'
+
+[Service]
+BindReadOnlyPaths=/usr/share/icons/hicolor/scalable/apps/zyrium.svg:/usr/share/pixmaps/archlinux-logo.svg
+UNIT
+# The QEMU target lacks the Samsung SSP. Use the upstream per-boot
+# stop flag so coru keeps serving other requests without a recovery prompt.
+install -d "$units/ztoscoru.service.d"
+cat > "$units/ztoscoru.service.d/virtio.conf" <<'UNIT'
+[Service]
+ExecStartPre=/usr/bin/touch /run/ztoscsf-sensorhub.stopped
+UNIT
 echo zyrium > etc/hostname
 sed -i 's/^id=Lomirium Ethernet$/id=Zyrium Ethernet/' "$nm/system-connections/lomirium.nmconnection"
 for config in {etc/skel,home/zerone}/.config/ztmetro/config; do
