@@ -3,9 +3,9 @@
 
 import PackageDescription
 
-/// Pure Swift core domain logic for Lomirium (DKLabs Ubuntu Touch runtime for iOS).
+/// Pure Swift core domain logic for Zyrium (DKLabs ztOS runtime for iOS).
 /// Has zero UIKit, SwiftUI, or Kernarium C runtime dependency so `swift test` runs
-/// directly on macOS CI runners as well as inside Lomirium.xcodeproj.
+/// directly on macOS CI runners as well as inside Zyrium.xcodeproj.
 let package = Package(
     name: "LomiriumCore",
     defaultLocalization: "en",

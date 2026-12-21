@@ -1,6 +1,12 @@
 # Changelog
 
-All notable changes to **Lomirium** by DKLabs are documented in this file.
+## 0.2.0-alpha · Zyrium · Horizon · build 6
+
+- Rename the project, app and release assets to Zyrium. Retain the iOS bundle ID, Kernarium, external JIT support and SwiftUI keyboard improvements.
+- Install the ARM64 ztOS VM userspace as a verified EROFS with a separate EXT4 overlay. Keep all Ubuntu Touch data isolated for rollback.
+- Use ztMETRO over Wayland, the existing VirGL rendering test, Mesa software fallback, DHCP and DNS.
+- Add the Zyrium icon, OLED wallpaper and dark theme. Adapt diagnostics, recovery and file transfers for the ztOS user.
+- Keep old catalogs and signing identifiers for previous releases.
 
 ## [0.1.3-alpha] — Keyboard
 

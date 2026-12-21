@@ -2,7 +2,7 @@
 
 import SwiftUI
 
-/// Visual design system for Lomirium ("Horizon" by DKLabs):
+/// Visual design system for Zyrium ("Horizon" by DKLabs):
 /// pure OLED black backdrop, subtle neutral grays, electric purple and vibrant orange
 /// accents, Dynamic Type compliance, and native iOS 26 Liquid Glass containers.
 enum LomiriumTheme {

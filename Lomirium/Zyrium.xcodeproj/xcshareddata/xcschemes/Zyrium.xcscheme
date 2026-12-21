@@ -16,9 +16,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "7AF5E8CE302C966200B19616"
-               BuildableName = "Lomirium.app"
-               BlueprintName = "Lomirium"
-               ReferencedContainer = "container:Lomirium.xcodeproj">
+               BuildableName = "Zyrium.app"
+               BlueprintName = "Zyrium"
+               ReferencedContainer = "container:Zyrium.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -36,7 +36,7 @@
                BlueprintIdentifier = "7AF5E8DD302C966400B19616"
                BuildableName = "LomiriumTests.xctest"
                BlueprintName = "LomiriumTests"
-               ReferencedContainer = "container:Lomirium.xcodeproj">
+               ReferencedContainer = "container:Zyrium.xcodeproj">
             </BuildableReference>
          </TestableReference>
          <TestableReference
@@ -46,7 +46,7 @@
                BlueprintIdentifier = "7AF5E8E7302C966400B19616"
                BuildableName = "LomiriumUITests.xctest"
                BlueprintName = "LomiriumUITests"
-               ReferencedContainer = "container:Lomirium.xcodeproj">
+               ReferencedContainer = "container:Zyrium.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -66,9 +66,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "7AF5E8CE302C966200B19616"
-            BuildableName = "Lomirium.app"
-            BlueprintName = "Lomirium"
-            ReferencedContainer = "container:Lomirium.xcodeproj">
+            BuildableName = "Zyrium.app"
+            BlueprintName = "Zyrium"
+            ReferencedContainer = "container:Zyrium.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -83,9 +83,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "7AF5E8CE302C966200B19616"
-            BuildableName = "Lomirium.app"
-            BlueprintName = "Lomirium"
-            ReferencedContainer = "container:Lomirium.xcodeproj">
+            BuildableName = "Zyrium.app"
+            BlueprintName = "Zyrium"
+            ReferencedContainer = "container:Zyrium.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

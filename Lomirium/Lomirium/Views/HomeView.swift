@@ -3,7 +3,7 @@
 import SwiftUI
 import LomiriumCore
 
-/// Lomirium OLED Home Screen showcasing Horizon branding, installed Ubuntu Touch
+/// Zyrium OLED Home Screen showcasing Horizon branding, installed ztOS
 /// status, real last-session preview, Start/Stop/Restart controls, JIT status,
 /// machine summary, and storage utilization.
 struct HomeView: View {
@@ -51,7 +51,12 @@ struct HomeView: View {
             .background(
                 ZStack {
                     LomiriumTheme.oledBlack.ignoresSafeArea()
-                    LomiriumTheme.subtleHorizonGlow.ignoresSafeArea()
+                    Image("ZyriumHorizon")
+                        .resizable()
+                        .scaledToFill()
+                        .opacity(0.38)
+                        .ignoresSafeArea()
+                        .accessibilityHidden(true)
                 }
             )
             .safeAreaInset(edge: .bottom) {
@@ -92,7 +97,7 @@ struct HomeView: View {
 
     private var headerIdentityCard: some View {
         HStack(spacing: 14) {
-            Image("LomiriumMark")
+            Image("ZyriumMark")
                 .resizable()
                 .scaledToFit()
                 .frame(width: 56, height: 56)
@@ -104,7 +109,7 @@ struct HomeView: View {
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(controller.installedSystem?.displayName ?? "Ubuntu Touch")
+                    Text(controller.installedSystem?.displayName ?? "ztOS")
                         .font(.title3.weight(.semibold))
                         .foregroundStyle(LomiriumTheme.textPrimary)
                         .lineLimit(1)
@@ -229,7 +234,7 @@ struct HomeView: View {
                 if controller.sessionState.isActive {
                     controller.showGuestSession = true
                 } else {
-                    controller.startUbuntuTouch()
+                    controller.startGuest()
                 }
             } label: {
                 Label(controller.sessionState.isActive ? "Resume" : "Start", systemImage: "play.fill")
@@ -244,11 +249,11 @@ struct HomeView: View {
             if controller.sessionState.isActive {
                 Menu {
                     Button("Restart", systemImage: "arrow.clockwise") {
-                        controller.restartUbuntuTouch()
+                        controller.restartGuest()
                     }
                     .accessibilityIdentifier("toucharium.home.restartButton")
                     Button("Stop", systemImage: "stop.fill", role: .destructive) {
-                        controller.stopUbuntuTouch()
+                        controller.stopGuest()
                     }
                     .accessibilityIdentifier("toucharium.home.stopButton")
                 } label: {
@@ -315,10 +320,10 @@ struct HomeView: View {
             Image(systemName: "arrow.down.circle.dotted")
                 .font(.system(size: 42))
                 .foregroundStyle(LomiriumTheme.horizonGradient)
-            Text("Install Ubuntu Touch")
+            Text("Install ztOS")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(LomiriumTheme.textPrimary)
-            Text("Download a verified ARM64 Ubuntu Touch 24.04-2.x mainline image or import a local EROFS image to run real Linux, Mir, and Lomiri offline on iOS.")
+            Text("Download a verified ARM64 ztOS image or import a local EROFS image to run real Linux, Wayland, and ztMETRO offline on iOS.")
                 .font(.footnote)
                 .foregroundStyle(LomiriumTheme.textSecondary)
                 .multilineTextAlignment(.center)

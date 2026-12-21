@@ -11,7 +11,7 @@ import SwiftUI
 import LomiriumCore
 import UIKit
 
-/// Lifecycle state of the live Ubuntu Touch guest session.
+/// Lifecycle state of the live ztOS guest session.
 enum GuestSessionState: Equatable {
     case stopped
     case booting
@@ -195,13 +195,16 @@ final class LomiriumRuntimeController {
 
     @ObservationIgnored private let hardwareSink = HardwareSinkAdapter()
 
+    let hasLegacyInstallation: Bool
+
     init() {
-        // Store guest images and disks under Library/Lomirium (never "Application Support"),
+        // Store guest images and disks under Library/Zyrium-ztOS (never "Application Support"),
         // because Linux UML UBD kernel arguments cannot contain whitespace.
         let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        let baseDir = library.appendingPathComponent("Lomirium", isDirectory: true)
-        let storageManager = LomiriumStorageManager(baseDirectory: baseDir)
+        let legacy = library.appendingPathComponent("Lomirium/disks/userdata.ext4")
+        self.hasLegacyInstallation = FileManager.default.fileExists(atPath: legacy.path)
+        let storageManager = LomiriumStorageManager.ztOS(in: library)
         try? storageManager.ensureDirectories()
         self.storage = storageManager
         self.downloadManager = RootFSDownloadManager(storage: storageManager)
@@ -261,14 +264,14 @@ final class LomiriumRuntimeController {
                 pendingBootAfterDismiss = recoveryMode
                 activeSessionSheet = nil
             } else {
-                startUbuntuTouch(recoveryMode: recoveryMode)
+                startGuest(recoveryMode: recoveryMode)
             }
         } else {
             if activeHomeSheet != nil {
                 pendingBootAfterDismiss = recoveryMode
                 activeHomeSheet = nil
             } else {
-                startUbuntuTouch(recoveryMode: recoveryMode)
+                startGuest(recoveryMode: recoveryMode)
             }
         }
     }
@@ -276,7 +279,7 @@ final class LomiriumRuntimeController {
     func handleHomeSheetDismissed() {
         if let recovery = pendingBootAfterDismiss {
             pendingBootAfterDismiss = nil
-            startUbuntuTouch(recoveryMode: recovery)
+            startGuest(recoveryMode: recovery)
             return
         }
         if let next = pendingSheetAfterDismiss {
@@ -288,7 +291,7 @@ final class LomiriumRuntimeController {
     func handleSessionSheetDismissed() {
         if let recovery = pendingBootAfterDismiss {
             pendingBootAfterDismiss = nil
-            startUbuntuTouch(recoveryMode: recovery)
+            startGuest(recoveryMode: recovery)
             return
         }
         if let next = pendingSheetAfterDismiss {
@@ -331,10 +334,10 @@ final class LomiriumRuntimeController {
                 self.restartPending = false
                 if event == UInt32(KERNARIUM_RUNTIME_RESTART_BEGAN) {
                     self.sessionState = .booting
-                    self.consoleBuffer.append("\n[Lomirium] Guest restart #\(count) initiated...\n")
+                    self.consoleBuffer.append("\n[Zyrium] Guest restart #\(count) initiated...\n")
                 } else if event == UInt32(KERNARIUM_RUNTIME_RESTART_BOOTED) {
                     self.sessionState = .running
-                    self.consoleBuffer.append("\n[Lomirium] Guest restart #\(count) booted.\n")
+                    self.consoleBuffer.append("\n[Zyrium] Guest restart #\(count) booted.\n")
                 }
             }
         }
@@ -342,7 +345,7 @@ final class LomiriumRuntimeController {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 if level >= Int32(KERNARIUM_RUNTIME_MEMORY_PRESSURE_WARNING) {
-                    self.consoleBuffer.append("[Lomirium] iOS memory pressure event (level=\(level))\n")
+                    self.consoleBuffer.append("[Zyrium] iOS memory pressure event (level=\(level))\n")
                 }
             }
         }
@@ -387,7 +390,7 @@ final class LomiriumRuntimeController {
         let rc = kernarium_runtime_loader_select(UInt32(KERNARIUM_RUNTIME_GUEST_LINUX))
         isRuntimeLoaded = (rc == 0)
         if !isRuntimeLoaded {
-            consoleBuffer.append("[Lomirium] Failed to select Kernarium Linux runtime (rc=\(rc)).\n")
+            consoleBuffer.append("[Zyrium] Failed to select Kernarium Linux runtime (rc=\(rc)).\n")
         }
         return isRuntimeLoaded
     }
@@ -553,7 +556,7 @@ final class LomiriumRuntimeController {
         }
     }
 
-    func startUbuntuTouch(recoveryMode: Bool = false) {
+    func startGuest(recoveryMode: Bool = false) {
         guard !isStorageOperationBusy, !isPreparingJIT else { return }
         guard !sessionState.isActive else {
             showGuestSession = true
@@ -583,7 +586,7 @@ final class LomiriumRuntimeController {
             } else {
                 msg = "Host iOS memory ceiling (\(ceilingMiB) MiB) refused requested \(clampedConfig.guestMemoryMiB) MiB RAM. Lower Guest RAM in Settings -> Performance and try again."
             }
-            consoleBuffer.append("\n[Lomirium] Refused before boot: \(msg)\n")
+            consoleBuffer.append("\n[Zyrium] Refused before boot: \(msg)\n")
             sessionState = .failed(msg)
             showGuestSession = true
             return
@@ -615,10 +618,10 @@ final class LomiriumRuntimeController {
         sessionState = .booting
         showGuestSession = true
         consoleBuffer.append(
-            "\n=== Lomirium \(LomiriumIdentity.version) (\(LomiriumIdentity.codename)) — Booting \(installedSystem?.displayName ?? "Ubuntu Touch") ===\n"
+            "\n=== Zyrium \(LomiriumIdentity.version) (\(LomiriumIdentity.codename)) — Booting \(installedSystem?.displayName ?? "ztOS") ===\n"
         )
-        consoleBuffer.append("[Lomirium] Host: \(memoryEntitlementsSummary) (ceiling=\(ceilingMiB) MiB)\n")
-        consoleBuffer.append("[Lomirium] RootFS: \(rootfsURL.lastPathComponent) | Disk: \(configuration.virtualDiskGiB) GiB\n")
+        consoleBuffer.append("[Zyrium] Host: \(memoryEntitlementsSummary) (ceiling=\(ceilingMiB) MiB)\n")
+        consoleBuffer.append("[Zyrium] RootFS: \(rootfsURL.lastPathComponent) | Disk: \(configuration.virtualDiskGiB) GiB\n")
 
         if let view = currentMetalView, view.window != nil, let geom = currentDisplayGeometry {
             launchScheduled = true
@@ -644,7 +647,7 @@ final class LomiriumRuntimeController {
         }
         guard let rootfsURL = storage.activeRootFSURL() else {
             launchScheduled = false
-            sessionState = .failed("Installed Ubuntu Touch rootfs image not found.")
+            sessionState = .failed("Installed ztOS rootfs image not found.")
             return
         }
 
@@ -709,7 +712,7 @@ final class LomiriumRuntimeController {
         UIApplication.shared.isIdleTimerDisabled = true
 
         consoleBuffer.append(
-            "[Lomirium] Launching KRuntime_6_18_4K (\(width)x\(height) @ \(dpi) DPI, \(configSnapshot.guestMemoryMiB) MiB RAM, \(configSnapshot.vcpuCount) vCPUs, engine=\(engineValue), flags=0x\(String(linuxFlags, radix: 16)))...\n"
+            "[Zyrium] Launching KRuntime_6_18_4K (\(width)x\(height) @ \(dpi) DPI, \(configSnapshot.guestMemoryMiB) MiB RAM, \(configSnapshot.vcpuCount) vCPUs, engine=\(engineValue), flags=0x\(String(linuxFlags, radix: 16)))...\n"
         )
 
         startConsoleFlushLoop()
@@ -784,14 +787,14 @@ final class LomiriumRuntimeController {
 
         lastExitStatus = status
         sessionRecordSummary = Self.readSessionRecord(from: storage.sessionRecordURL)
-        consoleBuffer.append("\n[Lomirium] Runtime exited with status \(status)\(sessionRecordSummary.map { " (\($0))" } ?? "").\n")
+        consoleBuffer.append("\n[Zyrium] Runtime exited with status \(status)\(sessionRecordSummary.map { " (\($0))" } ?? "").\n")
         lastPreviewImage = Self.loadPreviewImage(from: storage.sessionPreviewURL)
         refreshStorageState()
 
         if restartPending {
             restartPending = false
             sessionState = .stopped
-            startUbuntuTouch(recoveryMode: false)
+            startGuest(recoveryMode: false)
             return
         }
 
@@ -811,13 +814,13 @@ final class LomiriumRuntimeController {
         }
     }
 
-    func stopUbuntuTouch() {
+    func stopGuest() {
         shutdown(restart: false)
     }
 
-    func restartUbuntuTouch() {
+    func restartGuest() {
         if sessionState.isActive { shutdown(restart: true) }
-        else { startUbuntuTouch() }
+        else { startGuest() }
     }
 
     private func shutdown(restart: Bool) {
@@ -827,13 +830,13 @@ final class LomiriumRuntimeController {
             sessionState = .stopped
             launchScheduled = false
             showGuestSession = false
-            if restart { startUbuntuTouch() }
+            if restart { startGuest() }
             return
         }
         restartPending = restart
         sessionState = .stopping
         let token = bootToken
-        consoleBuffer.append("\n[Lomirium] Waiting for guest poweroff...\n")
+        consoleBuffer.append("\n[Zyrium] Waiting for guest poweroff...\n")
         Task { [weak self, guestBridge] in
             do {
                 // The exit callback starts the next boot only after this one exits.
@@ -841,11 +844,11 @@ final class LomiriumRuntimeController {
                 try await Task.sleep(for: .seconds(90))
             } catch {
                 guard let self, self.bootToken == token, self.sessionState == .stopping else { return }
-                self.consoleBuffer.append("[Lomirium] Agent unavailable: \(error.localizedDescription)\n")
+                self.consoleBuffer.append("[Zyrium] Agent unavailable: \(error.localizedDescription)\n")
             }
             guard let self, self.bootToken == token, self.sessionState == .stopping,
                   self.isVMThreadRunning else { return }
-            self.consoleBuffer.append("[Lomirium] Guest did not exit. Requesting runtime sync and stop.\n")
+            self.consoleBuffer.append("[Zyrium] Guest did not exit. Requesting runtime sync and stop.\n")
             await Task.detached(priority: .userInitiated) {
                 var settle = kernarium_runtime_settle()
                 settle.struct_size = UInt32(MemoryLayout<kernarium_runtime_settle>.size)
@@ -988,7 +991,7 @@ final class LomiriumRuntimeController {
         do {
             _ = try await guestBridge.pushHostClipboardToGuest()
             triggerHaptic()
-            bannerMessage = "Copied iOS clipboard to Ubuntu Touch."
+            bannerMessage = "Copied iOS clipboard to ztOS."
         } catch {
             bannerMessage = error.localizedDescription
         }
@@ -998,7 +1001,7 @@ final class LomiriumRuntimeController {
         do {
             let text = try await guestBridge.pullGuestClipboardToHost()
             triggerHaptic()
-            bannerMessage = text.isEmpty ? "Guest clipboard is empty." : "Copied Ubuntu Touch clipboard to iOS."
+            bannerMessage = text.isEmpty ? "Guest clipboard is empty." : "Copied ztOS clipboard to iOS."
         } catch {
             bannerMessage = error.localizedDescription
         }
@@ -1144,7 +1147,7 @@ final class LomiriumRuntimeController {
         try? storage.ensureDirectories()
         let file = storage.logsDirectory.appendingPathComponent("lomirium-diagnostics-latest.txt")
         var report = """
-        Lomirium Diagnostics Report
+        Zyrium Diagnostics Report
         App: \(LomiriumIdentity.appName) \(LomiriumIdentity.version) (\(LomiriumIdentity.codename)) by \(LomiriumIdentity.developer)
         Bundle ID: \(Bundle.main.bundleIdentifier ?? LomiriumIdentity.bundleIdentifier)
         Upstream Kernarium: \(LomiriumIdentity.upstreamKernariumCommit)
@@ -1214,7 +1217,7 @@ final class LomiriumRuntimeController {
                 let level = Self.currentThermalLevel()
                 self.displayThermalLevel = level
                 if level >= .serious {
-                    self.consoleBuffer.append("[Lomirium] iOS thermal state elevated: \(level.label)\n")
+                    self.consoleBuffer.append("[Zyrium] iOS thermal state elevated: \(level.label)\n")
                 }
             }
         }

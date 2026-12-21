@@ -1,4 +1,14 @@
-# Upstream Provenance, Reused Components & Licensing (`UPSTREAM.md`)
+# Zyrium upstream sources and licenses
+
+The DKLabs app and the Kernarium / Andarium host remain GPL-2.0-or-later. The host uses the historical bundle ID and source tree. The guest is a separate Linux distribution.
+
+- [Zerone Laboratories ztOS](https://github.com/Zerone-Laboratories/ztOS/tree/ecb3e50a5a93f8281f9ac12159dd1190909ae03d), [release v0.2.3-BETA-1.3](https://github.com/Zerone-Laboratories/ztOS/releases/tag/v0.2.3-BETA-1.3). The userspace, applications and ztMETRO are [GPL-3.0-or-later](https://github.com/Zerone-Laboratories/ztOS/blob/v0.2.3-BETA-1.3/LICENSE). The archive includes upstream ztMETRO sources under `/usr/src/ztmetro`. [Upstream source archive](https://github.com/Zerone-Laboratories/ztOS/archive/refs/tags/v0.2.3-BETA-1.3.tar.gz).
+- The [Arch Linux ARM packages](https://archlinuxarm.org/packages) retain their individual terms. See `packages.txt` in the release for exact versions, the guest package database and `/usr/share/licenses`. [Arch Linux ARM package recipes](https://github.com/archlinuxarm/PKGBUILDs).
+- The host supplies the Linux kernel. The VM boot loader, stock kernel and Samsung-specific kernel are not used by Zyrium. See [the guest adapter](tools/rootfs/ztos) and [the build instructions](BUILD.md).
+- [erofs-utils v1.8.9](https://github.com/erofs/erofs-utils/tree/81169bf3cfd26b8f2b3aa3b20da23971168a90a9) is a build-time tool.
+
+## Inherited host and archived Lomirium 0.1.x guest
+
 
 **Lomirium** (0.1.0 Alpha — Horizon, by DKLabs) is a free, open-source project built on top of multiple upstream open-source projects. DKLabs does not claim upstream runtime, kernel, compositor, or OS components as original creations. Every selectively reused patch or adaptation is verified for license compatibility, documented below, and preserves upstream copyrights and notices.
 

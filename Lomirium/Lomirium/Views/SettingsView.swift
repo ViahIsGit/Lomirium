@@ -4,7 +4,7 @@ import SwiftUI
 import LomiriumCore
 import UniformTypeIdentifiers
 
-/// Complete Lomirium settings organized into all 10 required sections:
+/// Complete Zyrium settings organized into all 10 required sections:
 /// Performance, Display, Storage, Input, Audio, Network, JIT, Advanced,
 /// Developer Tools, and About.
 struct SettingsView: View {
@@ -76,7 +76,7 @@ struct SettingsView: View {
                 }
             }
             .confirmationDialog(
-                "Reinstall Ubuntu Touch",
+                "Reinstall ztOS",
                 isPresented: $showReinstallConfirm,
                 titleVisibility: .visible
             ) {
@@ -96,9 +96,9 @@ struct SettingsView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Reinstalling replaces the Ubuntu Touch rootfs image. Stop the guest first.")
+                Text("Reinstalling replaces the ztOS rootfs image. Stop the guest first.")
             }
-            .alert("Factory Reset Lomirium", isPresented: $showFactoryResetAlert) {
+            .alert("Factory Reset Zyrium", isPresented: $showFactoryResetAlert) {
                 TextField("Type \(LomiriumStorageManager.factoryResetConfirmationToken)", text: $resetPhraseInput)
                 Button("Erase Everything", role: .destructive) {
                     do {
@@ -112,7 +112,7 @@ struct SettingsView: View {
                     resetPhraseInput = ""
                 }
             } message: {
-                Text("This permanently removes the Ubuntu Touch image, persistent user disk, logs, and settings inside the app sandbox. Type \"\(LomiriumStorageManager.factoryResetConfirmationToken)\" to confirm.")
+                Text("This permanently removes the ztOS image, persistent user disk, logs, and settings inside the app sandbox. Type \"\(LomiriumStorageManager.factoryResetConfirmationToken)\" to confirm.")
             }
         }
         .preferredColorScheme(.dark)
@@ -345,7 +345,7 @@ struct SettingsView: View {
             }
             .disabled(controller.sessionState.isActive || controller.isStorageOperationBusy)
 
-            Button("Reinstall Ubuntu Touch") {
+            Button("Reinstall ztOS") {
                 showReinstallConfirm = true
             }
             .disabled(controller.sessionState.isActive || controller.isStorageOperationBusy)
@@ -422,7 +422,7 @@ struct SettingsView: View {
         } header: {
             Label("Network", systemImage: "network")
         } footer: {
-            Text("Ubuntu connects automatically through virtual Ethernet. It uses the iPhone’s current connection, including cellular data when iOS switches away from Wi-Fi.")
+            Text("ztOS connects automatically through virtual Ethernet. It uses the iPhone’s current connection, including cellular data when iOS switches away from Wi-Fi.")
         }
     }
 
@@ -460,7 +460,7 @@ struct SettingsView: View {
             Label("JIT & Execution Engine", systemImage: "bolt.shield")
         } footer: {
             Text(controller.jitStatus.explanation)
-            Text("External providers must handle Kernarium’s JIT memory requests. Attach your provider to this process and return to Lomirium.")
+            Text("External providers must handle Kernarium’s JIT memory requests. Attach your provider to this process and return to Zyrium.")
         }
     }
 
@@ -508,11 +508,12 @@ struct SettingsView: View {
             LabeledContent("Bundle ID", value: LomiriumIdentity.bundleIdentifier)
             LabeledContent("License", value: LomiriumIdentity.licenseIdentifier)
             LabeledContent("Upstream Kernarium", value: String(LomiriumIdentity.upstreamKernariumCommit.prefix(12)))
-            LabeledContent("Ubuntu Touch Channel", value: LomiriumIdentity.upstreamUBportsChannel)
+            Link("ztOS · Zerone Laboratories", destination: URL(string: LomiriumIdentity.ztOSRepository)!)
+            LabeledContent("ztOS version", value: LomiriumIdentity.ztOSVersion)
         } header: {
-            Label("About Lomirium", systemImage: "info.circle")
+            Label("About Zyrium", systemImage: "info.circle")
         } footer: {
-            Text("Built on Kernarium & Andarium (GPL-2.0-or-later) and UBports Ubuntu Touch 24.04-2.x mainline ARM64 packages. Preserves upstream licenses and copyrights.")
+            Text("Built on Kernarium & Andarium (GPL-2.0-or-later) and ztOS by Zerone Laboratories (Arch Linux ARM, ztMETRO). Preserves upstream licenses and copyrights.")
         }
     }
 }

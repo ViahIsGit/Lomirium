@@ -1,30 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 507 115" width="507" height="115">
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+  <title>Zyrium</title>
+  <desc>DKLabs. Three folded violet bands forming a Z with a diagonal cut.</desc>
   <defs>
-    <linearGradient id="tFrameL" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#7C3AED"/>
-      <stop offset="50%" stop-color="#8B5CF6"/>
-      <stop offset="100%" stop-color="#EA580C"/>
+    <linearGradient id="top" gradientUnits="userSpaceOnUse" x1="262" y1="176" x2="606" y2="359">
+      <stop stop-color="#DCC6FF"/>
+      <stop offset=".38" stop-color="#AD81FF"/>
+      <stop offset="1" stop-color="#6D28D9"/>
     </linearGradient>
-    <linearGradient id="tOrbL" x1="15%" y1="0%" x2="85%" y2="100%">
-      <stop offset="0%" stop-color="#FB923C"/>
-      <stop offset="55%" stop-color="#EA580C"/>
-      <stop offset="100%" stop-color="#A21CAF"/>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="774" y1="212" x2="248" y2="803">
+      <stop stop-color="#471597"/>
+      <stop offset=".28" stop-color="#7138EE"/>
+      <stop offset=".62" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#C8A3FF"/>
     </linearGradient>
-    <linearGradient id="tHorizonL" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#7C3AED"/>
-      <stop offset="100%" stop-color="#4C1D95"/>
+    <linearGradient id="base" gradientUnits="userSpaceOnUse" x1="286" y1="782" x2="754" y2="654">
+      <stop stop-color="#3B107F"/>
+      <stop offset=".53" stop-color="#7C3AED"/>
+      <stop offset="1" stop-color="#B894FF"/>
     </linearGradient>
   </defs>
-  <!-- Toucharium Horizon Emblem -->
-  <g transform="translate(18, 13)">
-    <rect x="4" y="4" width="81" height="81" rx="20" fill="#120E1E"/>
-    <path d="M 16 58 C 25 48 34 44 44.5 44 C 55 44 64 48 73 58 L 73 67 C 73 72.5 68.5 77 63 77 L 26 77 C 20.5 77 16 72.5 16 67 Z" fill="url(#tHorizonL)"/>
-    <path d="M 16 58 C 25 48 34 44 44.5 44 C 55 44 64 48 73 58" fill="none" stroke="#F97316" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.8"/>
-    <circle cx="44.5" cy="36" r="14" fill="none" stroke="url(#tOrbL)" stroke-width="4.2"/>
-    <circle cx="44.5" cy="36" r="5.5" fill="url(#tOrbL)"/>
-    <rect x="4" y="4" width="81" height="81" rx="20" fill="none" stroke="url(#tFrameL)" stroke-width="6.5"/>
-  </g>
-  <!-- Wordmark (light mode surface) -->
-  <text x="122" y="57" font-family="Ubuntu, DejaVu Sans, sans-serif" font-size="35" font-weight="600" letter-spacing="-0.4" fill="#111827">Toucharium <tspan fill="#7C3AED">OS</tspan></text>
-  <text x="124" y="84" font-family="Ubuntu, DejaVu Sans, sans-serif" font-size="13.5" font-weight="400" letter-spacing="0.2" fill="#475569">0.1.0 Alpha Horizon · DKLabs · Ubuntu Touch</text>
+  <path id="upper" fill="url(#top)" d="M208 252Q228 200 286 200H784Q849 200 849 258L696 354H190Q168 354 176 332Z"/>
+  <path id="lower" fill="url(#base)" d="M175 766L328 670H834Q856 670 848 692L816 772Q796 824 738 824H240Q175 824 175 766Z"/>
+  <path id="diagonal" fill="url(#fold)" d="M784 200Q849 200 849 258V322Q849 357 819 380L311 788Q267 824 240 824Q175 824 175 766V702Q175 667 205 644L713 236Q757 200 784 200Z"/>
+  <path id="crease" fill="#E9DAFF" d="M205 644L657 281L248 620Q213 650 175 702Q175 667 205 644Z"/>
 </svg>

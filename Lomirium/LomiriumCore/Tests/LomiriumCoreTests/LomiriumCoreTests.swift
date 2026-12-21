@@ -112,7 +112,7 @@ final class LomiriumCoreTests: XCTestCase {
 
     func testChecksumVerifierAndManifestDecoding() throws {
         let file = tempDir.appendingPathComponent("payload.bin")
-        let content = Data("Lomirium Horizon ARM64".utf8)
+        let content = Data("Zyrium Horizon ARM64".utf8)
         try content.write(to: file)
         let digest = try ChecksumVerifier.sha256Hex(ofFileAt: file)
         XCTAssertEqual(digest.count, 64)
@@ -134,7 +134,7 @@ final class LomiriumCoreTests: XCTestCase {
               "ubuntuBase": "24.04.5 LTS",
               "architecture": "arm64",
               "format": "erofs",
-              "downloadURL": "https://example.invalid/Lomirium-RootFS-arm64.erofs",
+              "downloadURL": "https://example.invalid/Zyrium-RootFS-arm64.erofs",
               "sizeBytes": 1048576,
               "sha256": "\(digest)",
               "classification": "ubuntu-touch-mainline",
@@ -147,6 +147,28 @@ final class LomiriumCoreTests: XCTestCase {
         let manifest = try RootFSManifest.decode(from: Data(json.utf8))
         XCTAssertEqual(manifest.releases.count, 1)
         XCTAssertTrue(manifest.releases[0].isChecksumConfigured)
+        XCTAssertThrowsError(try RootFSManifest.ztOSReleases(from: Data(json.utf8)))
+    }
+
+    func testZTOSCatalogAndLegacyDiskIsolation() throws {
+        let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let catalog = try Data(contentsOf: repo.appendingPathComponent("manifests/ztos-manifest.json"))
+        let release = try XCTUnwrap(RootFSManifest.ztOSReleases(from: catalog).first)
+        XCTAssertEqual(release.systemBase, LomiriumIdentity.ztOSBase)
+        XCTAssertEqual(release.version, LomiriumIdentity.ztOSVersion)
+        let encoded = try JSONEncoder().encode(release)
+        XCTAssertEqual(try JSONDecoder().decode(GuestRelease.self, from: encoded), release)
+        let old = LomiriumStorageManager(baseDirectory: tempDir.appendingPathComponent("Lomirium"))
+        try old.ensureDirectories()
+        let marker = Data("legacy".utf8)
+        try marker.write(to: old.userDataDiskURL)
+        let fresh = LomiriumStorageManager.ztOS(in: tempDir)
+        try fresh.ensureDirectories()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fresh.userDataDiskURL.path))
+        try fresh.factoryReset(confirmationPhrase: LomiriumStorageManager.factoryResetConfirmationToken)
+        XCTAssertEqual(try Data(contentsOf: old.userDataDiskURL), marker)
     }
 
     func testStorageFormatDetectionBackupRestoreAndFactoryReset() throws {
@@ -160,9 +182,12 @@ final class LomiriumCoreTests: XCTestCase {
         try erofsHeader.write(to: sampleImage)
         XCTAssertEqual(try LomiriumStorageManager.detectImageFormat(at: sampleImage), .erofs)
 
-        // Import image
+        // The magic alone must not allow another OS into the ztOS overlay.
+        XCTAssertThrowsError(try storage.importCompatibleRootFS(from: sampleImage))
+        erofsHeader.replaceSubrange(1088..<1099, with: "ZYRIUM_ZTOS".utf8)
+        try erofsHeader.write(to: sampleImage)
         let meta = try storage.importCompatibleRootFS(from: sampleImage)
-        XCTAssertEqual(meta.rootfsFileName, "ubuntu-touch-arm64.erofs")
+        XCTAssertEqual(meta.rootfsFileName, "ztos-arm64.erofs")
         XCTAssertNotNil(storage.activeRootFSURL())
 
         // Create small synthetic user disk, backup, modify, restore, verify original restored
@@ -187,7 +212,7 @@ final class LomiriumCoreTests: XCTestCase {
     }
 
     func testUBDPathValidation() {
-        XCTAssertTrue(LomiriumStorageManager.isUsableUBDPath("/var/mobile/Containers/Data/Application/ABC/Library/ApplicationSupport/Lomirium/images/ubuntu-touch-arm64.erofs"))
+        XCTAssertTrue(LomiriumStorageManager.isUsableUBDPath("/var/mobile/Containers/Data/Application/ABC/Library/ApplicationSupport/Zyrium/images/ztos-arm64.erofs"))
         XCTAssertFalse(LomiriumStorageManager.isUsableUBDPath("/path with space/image.erofs"))
         XCTAssertFalse(LomiriumStorageManager.isUsableUBDPath("/path,comma/image.erofs"))
         XCTAssertFalse(LomiriumStorageManager.isUsableUBDPath("/path:colon/image.erofs"))

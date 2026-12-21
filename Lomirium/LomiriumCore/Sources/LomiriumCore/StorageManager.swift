@@ -10,7 +10,7 @@ public enum DetectedImageFormat: String, Sendable, Equatable {
     case unknown
 }
 
-/// Summary of sandbox storage consumed by Lomirium.
+/// Summary of sandbox storage consumed by Zyrium.
 public struct StorageBreakdown: Sendable, Equatable {
     public let rootfsBytes: Int64
     public let userDiskAllocatedBytes: Int64
@@ -36,6 +36,7 @@ public struct BackupDescriptor: Codable, Sendable, Equatable, Identifiable {
 }
 
 public enum LomiriumStorageError: Error, LocalizedError, Equatable {
+    case wrongGuestImage
     case unsupportedImageFormat(String)
     case shrinkNotSupported(currentGiB: UInt32, requestedGiB: UInt32)
     case insufficientHostSpace(requiredBytes: Int64, availableBytes: Int64)
@@ -46,6 +47,8 @@ public enum LomiriumStorageError: Error, LocalizedError, Equatable {
 
     public var errorDescription: String? {
         switch self {
+        case .wrongGuestImage:
+            return "Choose a ztOS image prepared for Zyrium. Ubuntu and full QEMU disks are incompatible."
         case .unsupportedImageFormat(let name):
             return "'\(name)' is not a valid EROFS, ext4, or Zstandard archive image."
         case .shrinkNotSupported(let current, let requested):
@@ -64,11 +67,11 @@ public enum LomiriumStorageError: Error, LocalizedError, Equatable {
     }
 }
 
-/// Manages all persistent files inside the Lomirium iOS sandbox:
+/// Manages all persistent files inside the Zyrium iOS sandbox:
 /// rootfs image, persistent ext4 overlay disk, backups, resume data, install journal,
 /// session preview PNG, session crash record, and exported diagnostics.
 public struct LomiriumStorageManager: Sendable {
-    public static let factoryResetConfirmationToken = "RESET LOMIRIUM"
+    public static let factoryResetConfirmationToken = "RESET ZYRIUM"
     public static let bytesPerGiB: Int64 = 1024 * 1024 * 1024
 
     public let rootDirectory: URL
@@ -78,7 +81,7 @@ public struct LomiriumStorageManager: Sendable {
     public let downloadsDirectory: URL
     public let logsDirectory: URL
 
-    public var installedRootFSURL: URL { imagesDirectory.appendingPathComponent("ubuntu-touch-arm64.erofs") }
+    public var installedRootFSURL: URL { imagesDirectory.appendingPathComponent("ztos-arm64.erofs") }
     public var userDataDiskURL: URL { disksDirectory.appendingPathComponent("userdata.ext4") }
     public var metadataURL: URL { rootDirectory.appendingPathComponent("installed-system.json") }
     public var configurationURL: URL { rootDirectory.appendingPathComponent("machine-config.json") }
@@ -87,6 +90,12 @@ public struct LomiriumStorageManager: Sendable {
     public var stagedDownloadURL: URL { downloadsDirectory.appendingPathComponent("rootfs.part") }
     public var sessionPreviewURL: URL { rootDirectory.appendingPathComponent("last-session-preview.png") }
     public var sessionRecordURL: URL { rootDirectory.appendingPathComponent("session-record.txt") }
+
+    /// A different Linux distribution must never see the old overlay, journal or partial downloads.
+    public static func ztOS(in library: URL) -> LomiriumStorageManager {
+        let folder = library.appendingPathComponent("Zyrium-ztOS", isDirectory: true)
+        return LomiriumStorageManager(baseDirectory: folder)
+    }
 
     public init(baseDirectory: URL) {
         self.rootDirectory = baseDirectory
@@ -260,19 +269,33 @@ public struct LomiriumStorageManager: Sendable {
         }
     }
 
+    /// Both images use a 16-byte label in their superblock. This is a
+    /// compatibility check for local imports, not an authenticity check.
+    public static func validateZTOSImage(at url: URL) throws -> DetectedImageFormat {
+        let format = try detectImageFormat(at: url)
+        guard format == .erofs || format == .ext4 else {
+            throw LomiriumStorageError.unsupportedImageFormat(url.lastPathComponent)
+        }
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        try file.seek(toOffset: format == .erofs ? 1088 : 1144)
+        let label = try file.read(upToCount: 16) ?? Data()
+        guard String(decoding: label.prefix { $0 != 0 }, as: UTF8.self) == "ZYRIUM_ZTOS" else {
+            throw LomiriumStorageError.wrongGuestImage
+        }
+        return format
+    }
+
     /// Imports a local EROFS or ext4 rootfs image after magic-byte validation and SHA-256 digesting.
     public func importCompatibleRootFS(
         from sourceURL: URL,
-        displayName: String = "Ubuntu Touch (Imported)",
+        displayName: String = "ztOS (Imported)",
         version: String = "Local Image",
-        classification: InstalledGuestClassification = .ubuntuTouchMainline
+        classification: InstalledGuestClassification = .ztOS
     ) throws -> InstalledSystemMetadata {
         try ensureDirectories()
-        let detected = try Self.detectImageFormat(at: sourceURL)
-        guard detected == .erofs || detected == .ext4 else {
-            throw LomiriumStorageError.unsupportedImageFormat(sourceURL.lastPathComponent)
-        }
-        let targetName = detected == .ext4 ? "ubuntu-touch-arm64.ext4" : "ubuntu-touch-arm64.erofs"
+        let detected = try Self.validateZTOSImage(at: sourceURL)
+        let targetName = detected == .ext4 ? "ztos-arm64.ext4" : "ztos-arm64.erofs"
         let destination = imagesDirectory.appendingPathComponent(targetName)
         let staging = imagesDirectory.appendingPathComponent(".\(targetName).staging")
         let fm = FileManager.default
@@ -297,7 +320,7 @@ public struct LomiriumStorageManager: Sendable {
             displayName: displayName,
             version: version,
             channel: "local-import",
-            ubuntuBase: LomiriumIdentity.upstreamUbuntuBase,
+            systemBase: LomiriumIdentity.ztOSBase,
             classification: classification,
             rootfsFileName: targetName,
             rootfsSHA256: digest,

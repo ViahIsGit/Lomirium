@@ -1,3 +1,5 @@
+> **Zyrium 0.2.0** uses [ztOS and ztMETRO](ZTOS.md). The following material records earlier Ubuntu Touch builds.
+
 # Lomirium 0.1.2 Alpha — Horizon
 
 The release image contains 1,128 ARM64 packages. The EROFS passed the GitHub Actions integrity check. The [technical report](HORIZON-HOTFIX.md) records the DNS and GUI launch changes and the earlier boot investigation.

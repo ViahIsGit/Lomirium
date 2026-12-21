@@ -64,17 +64,17 @@ public enum LomiriumJITStatus: Equatable, Sendable {
     public var explanation: String {
         switch self {
         case .unsupported:
-            return "This build or host platform does not expose JIT executable memory. Lomirium runs reliably using Kernarium's threaded gadget interpreter."
+            return "This build or host platform does not expose JIT executable memory. Zyrium runs reliably using Kernarium's threaded gadget interpreter."
         case .interpreterOnly:
             return "The next boot can use the interpreter. A provider that supports Kernarium’s executable-memory protocol can prepare JIT for this process."
         case .debuggerAttached:
             return "An external debugger is connected. Request JIT preparation with a provider that handles the Kernarium protocol."
         case .ready(let mem, let cpus):
-            return "JIT executable memory is blessed for \(mem) MiB RAM and \(cpus) vCPUs. The next Ubuntu Touch boot will execute with JIT."
+            return "JIT executable memory is blessed for \(mem) MiB RAM and \(cpus) vCPUs. The next ztOS boot will execute with JIT."
         case .settingsMismatch:
-            return "This process prepared JIT for a different VM size. Reopen Lomirium with your JIT provider after changing RAM or vCPUs."
+            return "This process prepared JIT for a different VM size. Reopen Zyrium with your JIT provider after changing RAM or vCPUs."
         case .failed:
-            return "JIT preparation did not complete. Lomirium automatically falls back to the gadget interpreter."
+            return "JIT preparation did not complete. Zyrium automatically falls back to the gadget interpreter."
         case .disabled:
             return "JIT is turned off in settings. Running in Kernarium gadget interpreter mode."
         }

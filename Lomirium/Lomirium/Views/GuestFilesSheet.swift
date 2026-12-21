@@ -5,13 +5,13 @@ import LomiriumCore
 import UniformTypeIdentifiers
 
 /// Real host-guest Files bridge communicating over `AF_VSOCK` port 5600 with
-/// `toucharium-agent` to browse `/home/phablet`, import files from iOS Files into
-/// Ubuntu Touch, and export Ubuntu Touch files to iOS Files.
+/// `toucharium-agent` to browse `/home/zerone`, import files from iOS Files into
+/// ztOS, and export ztOS files to iOS Files.
 struct GuestFilesSheet: View {
     @Bindable var controller: LomiriumRuntimeController
     @Environment(\.dismiss) private var dismiss
 
-    @State private var currentPath = "/home/phablet"
+    @State private var currentPath = "/home/zerone"
     @State private var entries: [GuestFileEntry] = []
     @State private var isLoading = false
     @State private var errorMessage: String?
@@ -38,10 +38,10 @@ struct GuestFilesSheet: View {
                 }
 
                 Section(currentPath) {
-                    if currentPath != "/home/phablet" {
+                    if currentPath != "/home/zerone" {
                         Button {
                             let parent = (currentPath as NSString).deletingLastPathComponent
-                            currentPath = parent.hasPrefix("/home/phablet") ? parent : "/home/phablet"
+                            currentPath = parent.hasPrefix("/home/zerone") ? parent : "/home/zerone"
                             Task { await loadDirectory() }
                         } label: {
                             Label("..", systemImage: "arrow.up.left")
@@ -49,7 +49,7 @@ struct GuestFilesSheet: View {
                     }
 
                     if isLoading {
-                        ProgressView("Reading Ubuntu Touch files...")
+                        ProgressView("Reading ztOS files...")
                     } else if entries.isEmpty {
                         Text("Directory is empty or toucharium-agent is not yet ready.")
                             .font(.caption)
@@ -94,7 +94,7 @@ struct GuestFilesSheet: View {
             }
             .scrollContentBackground(.hidden)
             .background(LomiriumTheme.oledBlack.ignoresSafeArea())
-            .navigationTitle("Ubuntu Touch Files")
+            .navigationTitle("ztOS Files")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

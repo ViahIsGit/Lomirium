@@ -1,49 +1,27 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 507 115" width="507" height="115"
-     role="img" aria-label="Lomirium OS Horizon Hotfix by DKLabs">
-  <title>Lomirium OS — Horizon Hotfix</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+  <title>Zyrium</title>
+  <desc>DKLabs. Three folded violet bands forming a Z with a diagonal cut.</desc>
   <defs>
-    <linearGradient id="baseS" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#6450A9"/>
-      <stop offset="1" stop-color="#30235C"/>
+    <linearGradient id="top" gradientUnits="userSpaceOnUse" x1="262" y1="176" x2="606" y2="359">
+      <stop stop-color="#DCC6FF"/>
+      <stop offset=".38" stop-color="#AD81FF"/>
+      <stop offset="1" stop-color="#6D28D9"/>
     </linearGradient>
-    <linearGradient id="middleS" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#B09BF7"/>
-      <stop offset="1" stop-color="#7650D5"/>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="774" y1="212" x2="248" y2="803">
+      <stop stop-color="#471597"/>
+      <stop offset=".28" stop-color="#7138EE"/>
+      <stop offset=".62" stop-color="#8B5CF6"/>
+      <stop offset="1" stop-color="#C8A3FF"/>
     </linearGradient>
-    <linearGradient id="topS" x1="0" y1="0" x2="0.8" y2="1">
-      <stop stop-color="#FFF4ED"/>
-      <stop offset="0.48" stop-color="#FFD0B9"/>
-      <stop offset="1" stop-color="#F7A08F"/>
+    <linearGradient id="base" gradientUnits="userSpaceOnUse" x1="286" y1="782" x2="754" y2="654">
+      <stop stop-color="#3B107F"/>
+      <stop offset=".53" stop-color="#7C3AED"/>
+      <stop offset="1" stop-color="#B894FF"/>
     </linearGradient>
   </defs>
-  <!-- Emblem from Branding/Lomirium-Horizon-Small.svg -->
-  <g transform="translate(8 2) scale(.215)">
-    <g id="runtime-layer" stroke-linejoin="round">
-      <path d="M106 312 L245 236 Q260 228 276 237 L404 308 Q418 316 402 329 L265 406 Q246 416 229 406 L106 331 Q90 321 106 312Z"
-            fill="url(#baseS)"/>
-    </g>
-    <g id="linux-layer" stroke-linejoin="round">
-      <path d="M106 244 L245 168 Q260 160 276 169 L404 240 Q418 248 402 261 L265 338 Q246 348 229 338 L106 263 Q90 253 106 244Z"
-            fill="url(#middleS)"/>
-    </g>
-    <g id="touch-layer" stroke-linejoin="round">
-      <path d="M134 162 L322 102 Q340 96 352 114 L385 171 Q394 186 377 197 L189 266 Q168 273 155 254 L119 193 Q111 176 134 162 Z"
-            fill="url(#topS)"
-            stroke="#FFF5EF"
-            stroke-width="4"/>
-      <g id="horizon-mark"
-         transform="matrix(.94,-.32,.40,.71,256,184)"
-         fill="none"
-         stroke="#542C59"
-         stroke-width="14"
-         stroke-linecap="round">
-        <path d="M-48 13 H48"/>
-        <path d="M-28 13 A28 28 0 0 1 28 13"/>
-      </g>
-    </g>
-  </g>
-  <text x="122" y="56" font-family="Ubuntu, DejaVu Sans, sans-serif" font-size="36"
-        font-weight="600" fill="#111827">Lomirium <tspan fill="#6D28D9">OS</tspan></text>
-  <text x="124" y="82" font-family="Ubuntu, DejaVu Sans, sans-serif" font-size="13"
-        fill="#475569">0.1.3 Alpha · Horizon Hotfix · DKLabs · Ubuntu Touch</text>
+  <path id="upper" fill="url(#top)" d="M208 252Q228 200 286 200H784Q849 200 849 258L696 354H190Q168 354 176 332Z"/>
+  <path id="lower" fill="url(#base)" d="M175 766L328 670H834Q856 670 848 692L816 772Q796 824 738 824H240Q175 824 175 766Z"/>
+  <path id="diagonal" fill="url(#fold)" d="M784 200Q849 200 849 258V322Q849 357 819 380L311 788Q267 824 240 824Q175 824 175 766V702Q175 667 205 644L713 236Q757 200 784 200Z"/>
+  <path id="crease" fill="#E9DAFF" d="M205 644L657 281L248 620Q213 650 175 702Q175 667 205 644Z"/>
 </svg>

@@ -2,9 +2,9 @@
 
 import SwiftUI
 
-/// Entry point for Lomirium by DKLabs — Native Ubuntu Touch Runtime for iOS.
+/// Entry point for Zyrium by DKLabs — Native ztOS Runtime for iOS.
 @main
-struct LomiriumApp: App {
+struct ZyriumApp: App {
     @State private var controller: LomiriumRuntimeController
     @Environment(\.scenePhase) private var scenePhase
 
@@ -41,7 +41,7 @@ struct LomiriumApp: App {
                     }
                 }
                 .alert(
-                    "Lomirium",
+                    "Zyrium",
                     isPresented: Binding(
                         get: { !controller.showGuestSession && controller.bannerMessage != nil },
                         set: { if !$0 { controller.bannerMessage = nil } }

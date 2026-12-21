@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Lomirium</string>
+	<string>Zyrium</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -35,7 +35,7 @@
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Lomirium optionally forwards microphone audio to Ubuntu Touch Linux applications when enabled in Audio settings.</string>
+	<string>Zyrium optionally forwards microphone audio to ztOS Linux applications when enabled in Audio settings.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -78,11 +78,11 @@
 	</array>
 	<key>UIUserInterfaceStyle</key>
 	<string>Dark</string>
-	<key>LomiriumCodename</key>
+	<key>ZyriumCodename</key>
 	<string>Horizon</string>
-	<key>LomiriumDeveloper</key>
+	<key>ZyriumDeveloper</key>
 	<string>DKLabs</string>
-	<key>LomiriumManifestURL</key>
-	<string>https://raw.githubusercontent.com/ViahIsGit/Lomirium/main/manifests/rootfs-manifest.json</string>
+	<key>ZyriumManifestURL</key>
+	<string>https://raw.githubusercontent.com/ViahIsGit/Lomirium/main/manifests/ztos-manifest.json</string>
 </dict>
 </plist>

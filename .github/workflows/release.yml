@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-name: Package Lomirium Release Bundle
+name: Package Zyrium Release Bundle
 
 on:
   push:
@@ -11,7 +11,7 @@ on:
     inputs:
       version:
         description: "Release version label"
-        default: "0.1.3-alpha"
+        default: "0.2.0-alpha"
         required: true
 
 permissions:
@@ -22,24 +22,24 @@ jobs:
     name: Package Clean Source Archive
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout Lomirium
+      - name: Checkout Zyrium
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Create clean Lomirium-Source.zip (git archive)
+      - name: Create clean Zyrium-Source.zip (git archive)
         run: |
           mkdir -p dist
-          git archive --format=zip --prefix=Lomirium/ -o dist/Lomirium-Source.zip HEAD
-          (cd dist && sha256sum Lomirium-Source.zip > SHA256SUMS.source)
+          git archive --format=zip --prefix=Zyrium/ -o dist/Zyrium-Source.zip HEAD
+          (cd dist && sha256sum Zyrium-Source.zip > SHA256SUMS.source)
           ls -lh dist/
 
       - name: Upload clean source archive
         uses: actions/upload-artifact@v4
         with:
-          name: lomirium-source-zip
+          name: zyrium-source-zip
           path: |
-            dist/Lomirium-Source.zip
+            dist/Zyrium-Source.zip
             dist/SHA256SUMS.source
           retention-days: 30
 
@@ -49,4 +49,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          gh release upload "$RELEASE_TAG" dist/Lomirium-Source.zip dist/SHA256SUMS.source HORIZON-HOTFIX.md
+          gh release upload "$RELEASE_TAG" dist/Zyrium-Source.zip dist/SHA256SUMS.source ZTOS.md Branding/Zyrium-Horizon.png Branding/Zyrium-Mark.svg

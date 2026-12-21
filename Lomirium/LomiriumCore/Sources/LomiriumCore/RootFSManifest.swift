@@ -3,17 +3,17 @@
 import CryptoKit
 import Foundation
 
-/// Archive / image format supported by Lomirium rootfs distributions.
+/// Archive / image format supported by Zyrium rootfs distributions.
 public enum RootFSImageFormat: String, Codable, Sendable, Equatable {
     /// Read-only compressed EROFS disk image booted directly as `/dev/ubda` (recommended).
     case erofs
-    /// Compressed tar archive (`Lomirium-RootFS-arm64.tar.zst`) for inspection or conversion.
+    /// Compressed tar archive (`Zyrium-ztOS-arm64.tar.zst`) for inspection or conversion.
     case tarZstd = "tar.zst"
     /// Sealed read-only ext4 rootfs image.
     case ext4
 }
 
-/// Branding descriptor embedded in `manifests/rootfs-manifest.json`.
+/// Branding descriptor embedded in `manifests/ztos-manifest.json`.
 public struct RootFSBrandingInfo: Codable, Sendable, Equatable {
     public let displayName: String
     public let developer: String
@@ -26,7 +26,7 @@ public struct RootFSBrandingInfo: Codable, Sendable, Equatable {
         developer: String = LomiriumIdentity.developer,
         defaultTheme: String = "dark",
         accentColor: String = LomiriumIdentity.accentColorHex,
-        defaultWallpaper: String = "/usr/share/backgrounds/lomirium-horizon-oled.png"
+        defaultWallpaper: String = "/usr/local/share/backgrounds/ztos/Zyrium.png"
     ) {
         self.displayName = displayName
         self.developer = developer
@@ -44,16 +44,16 @@ public struct RootFSTarArchiveInfo: Codable, Sendable, Equatable {
     public let sha256: String
 }
 
-/// Versioned Ubuntu Touch / Lomirium OS rootfs release entry parsed from
-/// `manifests/rootfs-manifest.json`. Decodes both the current Lomirium schema
+/// Versioned Zyrium rootfs release entry parsed from
+/// `manifests/ztos-manifest.json`. Decodes both the current Zyrium schema
 /// (`displayName`, `lomiriumVersion`, `erofsURL`, `branding`, `tarZst`) and
 /// legacy pre-migration Toucharium manifests (`touchariumVersion`, `name`, `downloadURL`).
-public struct UbuntuTouchRelease: Codable, Sendable, Equatable, Identifiable {
+public struct GuestRelease: Codable, Sendable, Equatable, Identifiable {
     public let id: String
     public let name: String
     public let version: String
     public let channel: String
-    public let ubuntuBase: String
+    public let systemBase: String
     public let architecture: String
     public let format: RootFSImageFormat
     public let compression: String?
@@ -74,7 +74,7 @@ public struct UbuntuTouchRelease: Codable, Sendable, Equatable, Identifiable {
         name: String,
         version: String,
         channel: String,
-        ubuntuBase: String,
+        systemBase: String,
         architecture: String,
         format: RootFSImageFormat,
         compression: String? = "lz4hc,9",
@@ -94,7 +94,7 @@ public struct UbuntuTouchRelease: Codable, Sendable, Equatable, Identifiable {
         self.name = name
         self.version = version
         self.channel = channel
-        self.ubuntuBase = ubuntuBase
+        self.systemBase = systemBase
         self.architecture = architecture
         self.format = format
         self.compression = compression
@@ -118,7 +118,8 @@ public struct UbuntuTouchRelease: Codable, Sendable, Equatable, Identifiable {
         case ubuntuTouchVersion
         case version
         case channel
-        case ubuntuBase
+        case base
+        case legacyBase = "ubuntuBase"
         case architecture
         case format
         case compression
@@ -145,12 +146,13 @@ public struct UbuntuTouchRelease: Codable, Sendable, Equatable, Identifiable {
         self.id = try c.decode(String.self, forKey: .id)
         self.name = try c.decodeIfPresent(String.self, forKey: .displayName)
             ?? c.decode(String.self, forKey: .name)
-        let utVer = try c.decodeIfPresent(String.self, forKey: .ubuntuTouchVersion)
+        let guestVersion = try c.decodeIfPresent(String.self, forKey: .ubuntuTouchVersion)
             ?? c.decodeIfPresent(String.self, forKey: .version)
             ?? LomiriumIdentity.upstreamUBportsChannel
-        self.version = utVer
-        self.channel = try c.decodeIfPresent(String.self, forKey: .channel) ?? utVer
-        self.ubuntuBase = try c.decodeIfPresent(String.self, forKey: .ubuntuBase)
+        self.version = guestVersion
+        self.channel = try c.decodeIfPresent(String.self, forKey: .channel) ?? guestVersion
+        self.systemBase = try c.decodeIfPresent(String.self, forKey: .base)
+            ?? c.decodeIfPresent(String.self, forKey: .legacyBase)
             ?? LomiriumIdentity.upstreamUbuntuBase
         self.architecture = try c.decodeIfPresent(String.self, forKey: .architecture) ?? "arm64"
         self.format = try c.decodeIfPresent(RootFSImageFormat.self, forKey: .format) ?? .erofs
@@ -183,7 +185,9 @@ public struct UbuntuTouchRelease: Codable, Sendable, Equatable, Identifiable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(id, forKey: .id)
         try c.encode(name, forKey: .displayName)
-        try c.encode(version, forKey: .ubuntuTouchVersion)
+        try c.encode(version, forKey: .version)
+        try c.encode(channel, forKey: .channel)
+        try c.encode(systemBase, forKey: .base)
         try c.encode(minimumLomiriumVersion, forKey: .lomiriumVersion)
         try c.encode(codename, forKey: .codename)
         try c.encode(architecture, forKey: .architecture)
@@ -205,16 +209,25 @@ public struct UbuntuTouchRelease: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
-/// Versioned rootfs manifest downloaded from the distribution host (never bundled inside the IPA).
+/// Versioned rootfs manifest shared between the online catalog and the bundled fallback.
 public struct RootFSManifest: Codable, Sendable, Equatable {
     public let schemaVersion: Int
     public let generatedAt: String
-    public let releases: [UbuntuTouchRelease]
+    public let releases: [GuestRelease]
 
-    public init(schemaVersion: Int, generatedAt: String, releases: [UbuntuTouchRelease]) {
+    public init(schemaVersion: Int, generatedAt: String, releases: [GuestRelease]) {
         self.schemaVersion = schemaVersion
         self.generatedAt = generatedAt
         self.releases = releases
+    }
+
+    public static func ztOSReleases(from data: Data) throws -> [GuestRelease] {
+        let releases = try decode(from: data).releases.filter {
+            $0.classification == .ztOS && $0.architecture == "arm64" && $0.format == .erofs &&
+            $0.sizeBytes > 0 && $0.isChecksumConfigured && $0.downloadURL.scheme == "https"
+        }
+        guard !releases.isEmpty else { throw RootFSManifestError.emptyReleaseList }
+        return releases
     }
 
     public static func decode(from data: Data) throws -> RootFSManifest {
@@ -241,7 +254,7 @@ public enum RootFSManifestError: Error, LocalizedError, Equatable {
         case .unsupportedSchemaVersion(let version):
             return "Unsupported rootfs manifest schema version: \(version)"
         case .emptyReleaseList:
-            return "The rootfs manifest contains no available Ubuntu Touch releases."
+            return "The rootfs manifest contains no available ztOS releases."
         case .checksumMismatch(let expected, let actual):
             return "SHA-256 verification failed. Expected \(expected.prefix(12))..., got \(actual.prefix(12))...."
         case .invalidChecksumFormat(let value):

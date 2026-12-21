@@ -164,7 +164,7 @@ public struct HostMachineLimits: Sendable, Equatable {
     }
 }
 
-/// Complete persisted VM & iOS integration settings for Lomirium.
+/// Complete persisted VM & iOS integration settings for Zyrium.
 public struct LomiriumMachineConfiguration: Codable, Sendable, Equatable {
     public var preset: PerformancePreset
     public var guestMemoryMiB: UInt32

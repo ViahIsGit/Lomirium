@@ -4,9 +4,9 @@ import GuestHostCore
 import SwiftUI
 import LomiriumCore
 
-/// Fullscreen live Ubuntu Touch guest display powered by `GuestDisplayView` (Metal +
+/// Fullscreen live ztOS guest display powered by `GuestDisplayView` (Metal +
 /// 10-finger multitouch + virtual keyboard + Bluetooth keyboard/mouse/trackpad),
-/// preserving original unmodified Lomiri inside the guest framebuffer while offering
+/// preserving the native ztMETRO session inside the guest framebuffer while offering
 /// a discreet collapsible iOS 26 Liquid Glass control bar.
 struct GuestSessionView: View {
     @Bindable var controller: LomiriumRuntimeController
@@ -23,9 +23,9 @@ struct GuestSessionView: View {
                 ),
                 scale: controller.resolvedDisplayScale(),
                 accessibility: GuestDisplayAccessibility(
-                    label: "Ubuntu Touch Display",
+                    label: "ztOS Display",
                     value: controller.sessionState.badgeText,
-                    hint: "Direct touch area for Lomiri and Ubuntu Touch applications",
+                    hint: "Direct touch area for ztMETRO and ztOS applications",
                     directTouch: true,
                     takesFocus: !showControlsBar
                 ),
@@ -87,7 +87,7 @@ struct GuestSessionView: View {
             }
         }
         .alert(
-            "Lomirium",
+            "Zyrium",
             isPresented: Binding(
                 get: { controller.showGuestSession && controller.bannerMessage != nil },
                 set: { if !$0 { controller.bannerMessage = nil } }
@@ -177,10 +177,10 @@ struct GuestSessionView: View {
 
                     if controller.configuration.sharedClipboardEnabled {
                         Menu {
-                            Button("Send iOS Clipboard to Ubuntu Touch", systemImage: "arrow.down.doc") {
+                            Button("Send iOS Clipboard to ztOS", systemImage: "arrow.down.doc") {
                                 Task { await controller.syncClipboardToGuest() }
                             }
-                            Button("Copy Ubuntu Touch Clipboard to iOS", systemImage: "arrow.up.doc") {
+                            Button("Copy ztOS Clipboard to iOS", systemImage: "arrow.up.doc") {
                                 Task { await controller.syncClipboardFromGuest() }
                             }
                         } label: {
@@ -215,11 +215,11 @@ struct GuestSessionView: View {
                         Button("Settings", systemImage: "gearshape") {
                             controller.presentSheet(.settings)
                         }
-                        Button("Restart Ubuntu Touch", systemImage: "arrow.clockwise") {
-                            controller.restartUbuntuTouch()
+                        Button("Restart ztOS", systemImage: "arrow.clockwise") {
+                            controller.restartGuest()
                         }
-                        Button("Stop Ubuntu Touch", systemImage: "power", role: .destructive) {
-                            controller.stopUbuntuTouch()
+                        Button("Stop ztOS", systemImage: "power", role: .destructive) {
+                            controller.stopGuest()
                         }
                         Button("Hide Control Bar", systemImage: "eye.slash") {
                             withAnimation(.easeOut(duration: 0.2)) {
@@ -249,7 +249,7 @@ struct GuestSessionView: View {
                         .padding(.vertical, 8)
                         .padding(.horizontal, 16)
                 }
-                .accessibilityLabel("Show Lomirium Control Bar")
+                .accessibilityLabel("Show Zyrium Control Bar")
             }
         }
         .padding(.top, 8)
@@ -266,10 +266,10 @@ private struct BootingOverlayCard: View {
             ProgressView()
                 .controlSize(.large)
                 .tint(LomiriumTheme.accentOrange)
-            Text("Starting Ubuntu Touch")
+            Text("Starting ztOS")
                 .font(.headline)
                 .foregroundStyle(LomiriumTheme.textPrimary)
-            Text("Linux 6.18 UML • systemd • D-Bus • Mir • Lomiri")
+            Text("Linux 6.18 UML • systemd • D-Bus • Wayland • ztMETRO")
                 .font(.caption)
                 .foregroundStyle(LomiriumTheme.textSecondary)
 

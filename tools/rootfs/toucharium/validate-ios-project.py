@@ -101,13 +101,13 @@ def check_plists_and_json() -> list[str]:
         except Exception as exc:
             errors.append(f"{plist_path.relative_to(REPO_ROOT)}: invalid plist: {exc}")
 
-    scheme = TOUCHARIUM_DIR / "Lomirium.xcodeproj" / "xcshareddata" / "xcschemes" / "Lomirium.xcscheme"
+    scheme = TOUCHARIUM_DIR / "Zyrium.xcodeproj" / "xcshareddata" / "xcschemes" / "Zyrium.xcscheme"
     try:
         ET.parse(scheme)
     except Exception as exc:
         errors.append(f"{scheme.relative_to(REPO_ROOT)}: invalid XML scheme: {exc}")
 
-    pbxproj = TOUCHARIUM_DIR / "Lomirium.xcodeproj" / "project.pbxproj"
+    pbxproj = TOUCHARIUM_DIR / "Zyrium.xcodeproj" / "project.pbxproj"
     pbx_text = pbxproj.read_text(encoding="utf-8")
     if pbx_text.count("{") != pbx_text.count("}") or pbx_text.count("(") != pbx_text.count(")"):
         errors.append("project.pbxproj: unbalanced braces or parentheses")
@@ -119,10 +119,24 @@ def check_plists_and_json() -> list[str]:
     icon_json = json.loads((icon_dir / "icon.json").read_text(encoding="utf-8"))
     for group in icon_json.get("groups", []):
         for layer in group.get("layers", []):
+            name = layer.get("image-name")
+            if name and not (icon_dir / "Assets" / name).is_file():
+                errors.append(f"Horizon.icon missing layer: {name}")
             for spec in layer.get("image-name-specializations", []):
                 svg = icon_dir / "Assets" / spec["value"]
                 if not svg.is_file():
                     errors.append(f"Horizon.icon missing layer SVG: {spec['value']}")
+
+    # Keep the guest, SwiftUI mark and Xcode icon on the same vector master.
+    svg = (REPO_ROOT / "Branding/Zyrium-Mark.svg").read_bytes()
+    tree = ET.fromstring(svg)
+    if tree.findall(".//{*}image") or b"data:image" in svg or not tree.findall(".//{*}path"):
+        errors.append("Zyrium logo must contain vector paths and no embedded bitmaps")
+    for copy in (icon_dir / "Assets/Zyrium-Mark.svg",
+                 icon_dir.parent / "Assets.xcassets/ZyriumMark.imageset/Zyrium-Mark.svg",
+                 REPO_ROOT / "tools/rootfs/toucharium/branding/launcher-logo.svg"):
+        if not copy.is_file() or copy.read_bytes() != svg:
+            errors.append(f"Outdated or missing SVG: {copy}")
 
     # Validate Assets.xcassets image references
     xcassets = TOUCHARIUM_DIR / "Lomirium" / "Assets" / "Assets.xcassets"

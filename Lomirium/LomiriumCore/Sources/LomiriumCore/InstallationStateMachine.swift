@@ -2,7 +2,7 @@
 
 import Foundation
 
-/// The seven guided setup wizard steps for installing Ubuntu Touch on Lomirium.
+/// The seven guided setup wizard steps for installing ztOS on Zyrium.
 public enum SetupWizardStep: Int, CaseIterable, Codable, Sendable, Identifiable, Comparable {
     case selectVersion = 1
     case download = 2
@@ -20,20 +20,20 @@ public enum SetupWizardStep: Int, CaseIterable, Codable, Sendable, Identifiable,
 
     public var title: String {
         switch self {
-        case .selectVersion: return "Select Ubuntu Touch"
+        case .selectVersion: return "Select ztOS"
         case .download: return "Download System Image"
         case .verifyIntegrity: return "Verify SHA-256 Integrity"
         case .extractImage: return "Prepare RootFS Image"
         case .configureDisk: return "Configure Virtual Disk"
-        case .initialBoot: return "Boot Ubuntu Touch"
-        case .liveSession: return "Lomiri Ready"
+        case .initialBoot: return "Boot ztOS"
+        case .liveSession: return "ztMETRO Ready"
         }
     }
 
     public var detail: String {
         switch self {
         case .selectVersion:
-            return "Choose a compatible mainline Ubuntu Touch ARM64 release or import a local image."
+            return "Choose a compatible ztOS ARM64 release or import a local image."
         case .download:
             return "Downloading the system rootfs with resume support."
         case .verifyIntegrity:
@@ -43,9 +43,9 @@ public enum SetupWizardStep: Int, CaseIterable, Codable, Sendable, Identifiable,
         case .configureDisk:
             return "Creating the persistent ext4 virtual disk for user data, apps, and settings."
         case .initialBoot:
-            return "Starting Linux 6.18 UML, systemd, D-Bus, Mir, and Lomiri."
+            return "Starting Linux 6.18 UML, systemd, D-Bus, Wayland, and ztMETRO."
         case .liveSession:
-            return "Ubuntu Touch is installed and ready to run completely offline."
+            return "ztOS is installed and ready to run completely offline."
         }
     }
 }
@@ -60,7 +60,7 @@ public struct InstallationJournal: Codable, Sendable, Equatable {
         case failed
     }
 
-    public var release: UbuntuTouchRelease
+    public var release: GuestRelease
     public var currentStep: SetupWizardStep
     public var status: Status
     public var downloadedBytes: Int64
@@ -71,7 +71,7 @@ public struct InstallationJournal: Codable, Sendable, Equatable {
     public var lastErrorMessage: String?
 
     public init(
-        release: UbuntuTouchRelease,
+        release: GuestRelease,
         currentStep: SetupWizardStep = .download,
         status: Status = .inProgress,
         downloadedBytes: Int64 = 0,
@@ -104,7 +104,7 @@ public struct InstalledSystemMetadata: Codable, Sendable, Equatable {
     public var displayName: String
     public var version: String
     public var channel: String
-    public var ubuntuBase: String
+    public var systemBase: String
     public var classification: InstalledGuestClassification
     public var rootfsFileName: String
     public var rootfsSHA256: String
@@ -118,7 +118,7 @@ public struct InstalledSystemMetadata: Codable, Sendable, Equatable {
         displayName: String,
         version: String,
         channel: String,
-        ubuntuBase: String,
+        systemBase: String,
         classification: InstalledGuestClassification,
         rootfsFileName: String,
         rootfsSHA256: String,
@@ -131,7 +131,7 @@ public struct InstalledSystemMetadata: Codable, Sendable, Equatable {
         self.displayName = displayName
         self.version = version
         self.channel = channel
-        self.ubuntuBase = ubuntuBase
+        self.systemBase = systemBase
         self.classification = classification
         self.rootfsFileName = rootfsFileName
         self.rootfsSHA256 = rootfsSHA256

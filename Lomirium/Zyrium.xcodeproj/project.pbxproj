@@ -15,7 +15,7 @@
 		T20000000000000000000015 /* GuestHostCore in Frameworks */ = {isa = PBXBuildFile; productRef = T20000000000000000000017 /* GuestHostCore */; };
 		T20000000000000000000016 /* LomiriumCore in Frameworks */ = {isa = PBXBuildFile; productRef = T20000000000000000000018 /* LomiriumCore */; };
 		T30000000000000000000002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = T30000000000000000000001 /* PrivacyInfo.xcprivacy */; };
-		T30000000000000000000004 /* rootfs-manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = T30000000000000000000003 /* rootfs-manifest.json */; };
+		T30000000000000000000004 /* ztos-manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = T30000000000000000000003 /* ztos-manifest.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -24,14 +24,14 @@
 			containerPortal = 7AF5E8C7302C966200B19616 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 7AF5E8CE302C966200B19616;
-			remoteInfo = Lomirium;
+			remoteInfo = Zyrium;
 		};
 		7AF5E8E9302C966400B19616 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 7AF5E8C7302C966200B19616 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 7AF5E8CE302C966200B19616;
-			remoteInfo = Lomirium;
+			remoteInfo = Zyrium;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -52,7 +52,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		7AF5E8CF302C966200B19616 /* Lomirium.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Lomirium.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7AF5E8CF302C966200B19616 /* Zyrium.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Zyrium.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		7AF5E8DE302C966400B19616 /* LomiriumTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LomiriumTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		7AF5E8E8302C966400B19616 /* LomiriumUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LomiriumUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		T10000000000000000000012 /* MesaEGL.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = MesaEGL.xcframework; path = "../.build/kernarium-xcframeworks/MesaEGL.xcframework"; sourceTree = SOURCE_ROOT; };
@@ -60,7 +60,7 @@
 		T10000000000000000000014 /* KRuntime_6_18_4K.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = KRuntime_6_18_4K.xcframework; path = "../.build/kernarium-xcframeworks/KRuntime_6_18_4K.xcframework"; sourceTree = SOURCE_ROOT; };
 		T10000000000000000000019 /* KosmicKrisp.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = KosmicKrisp.xcframework; path = "../.build/kernarium-xcframeworks/KosmicKrisp.xcframework"; sourceTree = SOURCE_ROOT; };
 		T30000000000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = Config/PrivacyInfo.xcprivacy; sourceTree = SOURCE_ROOT; };
-		T30000000000000000000003 /* rootfs-manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "rootfs-manifest.json"; path = "../manifests/rootfs-manifest.json"; sourceTree = SOURCE_ROOT; };
+		T30000000000000000000003 /* ztos-manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = "ztos-manifest.json"; path = "../manifests/ztos-manifest.json"; sourceTree = SOURCE_ROOT; };
 		T40000000000000000000010 /* Lomirium.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Lomirium.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -132,7 +132,7 @@
 		7AF5E8D0302C966200B19616 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				7AF5E8CF302C966200B19616 /* Lomirium.app */,
+				7AF5E8CF302C966200B19616 /* Zyrium.app */,
 				7AF5E8DE302C966400B19616 /* LomiriumTests.xctest */,
 				7AF5E8E8302C966400B19616 /* LomiriumUITests.xctest */,
 			);
@@ -155,7 +155,7 @@
 			children = (
 				T40000000000000000000010 /* Lomirium.xcconfig */,
 				T30000000000000000000001 /* PrivacyInfo.xcprivacy */,
-				T30000000000000000000003 /* rootfs-manifest.json */,
+				T30000000000000000000003 /* ztos-manifest.json */,
 			);
 			name = Config;
 			path = Config;
@@ -164,9 +164,9 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		7AF5E8CE302C966200B19616 /* Lomirium */ = {
+		7AF5E8CE302C966200B19616 /* Zyrium */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 7AF5E8F2302C966400B19616 /* Build configuration list for PBXNativeTarget "Lomirium" */;
+			buildConfigurationList = 7AF5E8F2302C966400B19616 /* Build configuration list for PBXNativeTarget "Zyrium" */;
 			buildPhases = (
 				7AF5E8CB302C966200B19616 /* Sources */,
 				7AF5E8CC302C966200B19616 /* Frameworks */,
@@ -182,13 +182,13 @@
 				7AF5E8D1302C966200B19616 /* Lomirium */,
 				T40000000000000000000001 /* GuestHost */,
 			);
-			name = Lomirium;
+			name = Zyrium;
 			packageProductDependencies = (
 				T20000000000000000000013 /* GuestHostCore */,
 				T20000000000000000000014 /* LomiriumCore */,
 			);
-			productName = Lomirium;
-			productReference = 7AF5E8CF302C966200B19616 /* Lomirium.app */;
+			productName = Zyrium;
+			productReference = 7AF5E8CF302C966200B19616 /* Zyrium.app */;
 			productType = "com.apple.product-type.application";
 		};
 		7AF5E8DD302C966400B19616 /* LomiriumTests */ = {
@@ -270,7 +270,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 7AF5E8CA302C966200B19616 /* Build configuration list for PBXProject "Lomirium" */;
+			buildConfigurationList = 7AF5E8CA302C966200B19616 /* Build configuration list for PBXProject "Zyrium" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -287,7 +287,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				7AF5E8CE302C966200B19616 /* Lomirium */,
+				7AF5E8CE302C966200B19616 /* Zyrium */,
 				7AF5E8DD302C966400B19616 /* LomiriumTests */,
 				7AF5E8E7302C966400B19616 /* LomiriumUITests */,
 			);
@@ -300,7 +300,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				T30000000000000000000002 /* PrivacyInfo.xcprivacy in Resources */,
-				T30000000000000000000004 /* rootfs-manifest.json in Resources */,
+				T30000000000000000000004 /* ztos-manifest.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -369,12 +369,12 @@
 /* Begin PBXTargetDependency section */
 		7AF5E8E0302C966400B19616 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 7AF5E8CE302C966200B19616 /* Lomirium */;
+			target = 7AF5E8CE302C966200B19616 /* Zyrium */;
 			targetProxy = 7AF5E8DF302C966400B19616 /* PBXContainerItemProxy */;
 		};
 		7AF5E8EA302C966400B19616 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
-			target = 7AF5E8CE302C966200B19616 /* Lomirium */;
+			target = 7AF5E8CE302C966200B19616 /* Zyrium */;
 			targetProxy = 7AF5E8E9302C966400B19616 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
@@ -428,11 +428,11 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = T40000000000000000000010 /* Lomirium.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = Horizon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Config/Lomirium.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
@@ -441,9 +441,9 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
-				MARKETING_VERSION = "0.1.3";
+				MARKETING_VERSION = "0.2.0";
 				PRODUCT_BUNDLE_IDENTIFIER = space.dksocial.lomirium;
-				PRODUCT_NAME = Lomirium;
+				PRODUCT_NAME = Zyrium;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -458,11 +458,11 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = T40000000000000000000010 /* Lomirium.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_APPICON_NAME = Horizon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Config/Lomirium.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
@@ -471,9 +471,9 @@
 				INFOPLIST_FILE = Config/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
-				MARKETING_VERSION = "0.1.3";
+				MARKETING_VERSION = "0.2.0";
 				PRODUCT_BUNDLE_IDENTIFIER = space.dksocial.lomirium;
-				PRODUCT_NAME = Lomirium;
+				PRODUCT_NAME = Zyrium;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -489,10 +489,10 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = "0.1.3";
+				MARKETING_VERSION = "0.2.0";
 				PRODUCT_BUNDLE_IDENTIFIER = space.dksocial.lomirium.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -501,7 +501,7 @@
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Lomirium.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Lomirium";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Zyrium.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Zyrium";
 			};
 			name = Debug;
 		};
@@ -510,10 +510,10 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = "0.1.3";
+				MARKETING_VERSION = "0.2.0";
 				PRODUCT_BUNDLE_IDENTIFIER = space.dksocial.lomirium.tests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -522,7 +522,7 @@
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Lomirium.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Lomirium";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Zyrium.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Zyrium";
 			};
 			name = Release;
 		};
@@ -530,10 +530,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = "0.1.3";
+				MARKETING_VERSION = "0.2.0";
 				PRODUCT_BUNDLE_IDENTIFIER = space.dksocial.lomirium.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -541,7 +541,7 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = Lomirium;
+				TEST_TARGET_NAME = Zyrium;
 			};
 			name = Debug;
 		};
@@ -549,10 +549,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = "0.1.3";
+				MARKETING_VERSION = "0.2.0";
 				PRODUCT_BUNDLE_IDENTIFIER = space.dksocial.lomirium.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -560,14 +560,14 @@
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
-				TEST_TARGET_NAME = Lomirium;
+				TEST_TARGET_NAME = Zyrium;
 			};
 			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		7AF5E8CA302C966200B19616 /* Build configuration list for PBXProject "Lomirium" */ = {
+		7AF5E8CA302C966200B19616 /* Build configuration list for PBXProject "Zyrium" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				7AF5E8F0302C966400B19616 /* Debug */,
@@ -576,7 +576,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		7AF5E8F2302C966400B19616 /* Build configuration list for PBXNativeTarget "Lomirium" */ = {
+		7AF5E8F2302C966400B19616 /* Build configuration list for PBXNativeTarget "Zyrium" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				7AF5E8F3302C966400B19616 /* Debug */,

@@ -4,18 +4,18 @@ import Foundation
 import Observation
 import LomiriumCore
 
-/// Manages versioned Ubuntu Touch rootfs manifest fetching, resumable HTTP downloads
+/// Manages versioned ztOS rootfs manifest fetching, resumable HTTP downloads
 /// (`URLSessionDownloadTask` with persisted resume data), streaming SHA-256 verification,
 /// staging, persistent disk allocation, and recovery of interrupted installations.
 @Observable
 @MainActor
 final class RootFSDownloadManager: NSObject {
-    var availableReleases: [UbuntuTouchRelease] = []
+    var availableReleases: [GuestRelease] = []
     var isLoadingManifest = false
     var manifestError: String?
 
     var currentStep: SetupWizardStep = .selectVersion
-    var selectedRelease: UbuntuTouchRelease?
+    var selectedRelease: GuestRelease?
     var isDownloading = false
     var isPaused = false
     var isVerifying = false
@@ -48,7 +48,7 @@ final class RootFSDownloadManager: NSObject {
         }
     }
 
-    /// Loads available Ubuntu Touch releases from the configured remote manifest URL,
+    /// Loads available ztOS releases from the configured remote manifest URL,
     /// falling back to a bundled manifest if present when offline.
     func fetchManifest(from remoteURL: URL?) async {
         isLoadingManifest = true
@@ -61,10 +61,10 @@ final class RootFSDownloadManager: NSObject {
                 if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
                     throw URLError(.badServerResponse)
                 }
-                let manifest = try RootFSManifest.decode(from: data)
-                availableReleases = manifest.releases
+                let releases = try RootFSManifest.ztOSReleases(from: data)
+                availableReleases = releases
                 if selectedRelease == nil {
-                    selectedRelease = manifest.releases.first
+                    selectedRelease = releases.first
                 }
                 return
             } catch {
@@ -72,18 +72,18 @@ final class RootFSDownloadManager: NSObject {
             }
         }
 
-        if let bundledURL = Bundle.main.url(forResource: "rootfs-manifest", withExtension: "json"),
+        if let bundledURL = Bundle.main.url(forResource: "ztos-manifest", withExtension: "json"),
            let data = try? Data(contentsOf: bundledURL),
-           let manifest = try? RootFSManifest.decode(from: data) {
-            availableReleases = manifest.releases
+           let releases = try? RootFSManifest.ztOSReleases(from: data) {
+            availableReleases = releases
             if selectedRelease == nil {
-                selectedRelease = manifest.releases.first
+                selectedRelease = releases.first
             }
         }
     }
 
     func startOrResumeDownload(
-        release: UbuntuTouchRelease,
+        release: GuestRelease,
         diskSizeGiB: UInt32,
         onComplete: @escaping (InstalledSystemMetadata) -> Void
     ) {
@@ -167,7 +167,7 @@ final class RootFSDownloadManager: NSObject {
     }
 
     /// Completes steps 3–5 offline once a downloaded file arrives on disk.
-    private func finalizeDownloadedFile(at stagedURL: URL, for release: UbuntuTouchRelease) async {
+    private func finalizeDownloadedFile(at stagedURL: URL, for release: GuestRelease) async {
         isDownloading = false
         isVerifying = true
         currentStep = .verifyIntegrity
@@ -180,11 +180,7 @@ final class RootFSDownloadManager: NSObject {
         do {
             // Step 3: Streaming SHA-256 verification off main actor
             let verifiedDigest = try await Task.detached(priority: .userInitiated) { () -> String in
-                if release.isChecksumConfigured {
-                    return try ChecksumVerifier.verify(fileAt: stagedURL, expectedSHA256: release.sha256)
-                } else {
-                    return try ChecksumVerifier.sha256Hex(ofFileAt: stagedURL)
-                }
+                return try ChecksumVerifier.verify(fileAt: stagedURL, expectedSHA256: release.sha256)
             }.value
 
             // Step 4: Validate container magic and stage rootfs image atomically
@@ -193,13 +189,13 @@ final class RootFSDownloadManager: NSObject {
             updateJournal(step: .extractImage, status: .inProgress)
 
             let metadata = try await Task.detached(priority: .userInitiated) { () -> InstalledSystemMetadata in
-                let detected = try LomiriumStorageManager.detectImageFormat(at: stagedURL)
-                guard detected == .erofs || detected == .ext4 else {
+                let detected = try LomiriumStorageManager.validateZTOSImage(at: stagedURL)
+                guard detected == .erofs, release.format == .erofs, release.classification == .ztOS else {
                     throw LomiriumStorageError.unsupportedImageFormat(
-                        "\(release.downloadURL.lastPathComponent) (expected EROFS or ext4 disk image)"
+                        "\(release.downloadURL.lastPathComponent) (expected a Zyrium ztOS EROFS image)"
                     )
                 }
-                let targetName = detected == .ext4 ? "ubuntu-touch-arm64.ext4" : "ubuntu-touch-arm64.erofs"
+                let targetName = storageCopy.installedRootFSURL.lastPathComponent
                 let destination = storageCopy.imagesDirectory.appendingPathComponent(targetName)
                 let fm = FileManager.default
                 if fm.fileExists(atPath: destination.path) {
@@ -208,9 +204,6 @@ final class RootFSDownloadManager: NSObject {
                 } else {
                     try fm.moveItem(at: stagedURL, to: destination)
                 }
-                if detected == .ext4 {
-                    try fm.setAttributes([.posixPermissions: 0o444], ofItemAtPath: destination.path)
-                }
                 let attrs = try fm.attributesOfItem(atPath: destination.path)
                 let size = (attrs[.size] as? NSNumber)?.int64Value ?? release.sizeBytes
                 let meta = InstalledSystemMetadata(
@@ -218,7 +211,7 @@ final class RootFSDownloadManager: NSObject {
                     displayName: release.name,
                     version: release.version,
                     channel: release.channel,
-                    ubuntuBase: release.ubuntuBase,
+                    systemBase: release.systemBase,
                     classification: release.classification,
                     rootfsFileName: targetName,
                     rootfsSHA256: verifiedDigest,
@@ -304,7 +297,7 @@ extension RootFSDownloadManager: URLSessionDownloadDelegate {
             let statusCode = http.statusCode
             Task { @MainActor [weak self] in
                 self?.failInstall(
-                    "Download failed with HTTP \(statusCode). If the rootfs is not uploaded to this release yet, import Lomirium-RootFS-arm64.erofs locally from Files."
+                    "Download failed with HTTP \(statusCode). If the rootfs is not uploaded to this release yet, import Zyrium-ztOS-arm64.erofs locally from Files."
                 )
             }
             return

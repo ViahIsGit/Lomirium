@@ -13,11 +13,11 @@ final class LomiriumUITests: XCTestCase {
         app.launch()
 
         // Fresh launch opens Setup Wizard or shows Home Screen when already installed.
-        let wizardTitle = app.navigationBars["Ubuntu Touch Setup"]
-        let homeLabel = app.staticTexts["Lomirium"]
+        let wizardTitle = app.navigationBars["ztOS Setup"]
+        let homeLabel = app.staticTexts["Zyrium"]
         XCTAssertTrue(
             wizardTitle.waitForExistence(timeout: 8) || homeLabel.waitForExistence(timeout: 8),
-            "Expected Lomirium Home or Setup Wizard on launch"
+            "Expected Zyrium Home or Setup Wizard on launch"
         )
     }
 

@@ -3,15 +3,15 @@
 import Foundation
 import LomiriumCore
 import XCTest
-@testable import Lomirium
+@testable import Zyrium
 
 @MainActor
 final class LomiriumAppTests: XCTestCase {
     func testIdentityAndBundleMetadata() {
-        XCTAssertEqual(LomiriumIdentity.appName, "Lomirium")
+        XCTAssertEqual(LomiriumIdentity.appName, "Zyrium")
         XCTAssertEqual(LomiriumIdentity.developer, "DKLabs")
         XCTAssertEqual(LomiriumIdentity.bundleIdentifier, "space.dksocial.lomirium")
-        XCTAssertEqual(LomiriumIdentity.version, "0.1.3-alpha")
+        XCTAssertEqual(LomiriumIdentity.version, "0.2.0-alpha")
         XCTAssertEqual(LomiriumIdentity.codename, "Horizon")
         XCTAssertEqual(LomiriumIdentity.guestAgentVsockPort, 5600)
     }
@@ -40,7 +40,7 @@ final class LomiriumAppTests: XCTestCase {
         controller.consoleBuffer.append("Linux version 6.18.60-kernarium\n")
         let reportURL = try XCTUnwrap(controller.exportDiagnosticsReportURL())
         let contents = try String(contentsOf: reportURL, encoding: .utf8)
-        XCTAssertTrue(contents.contains("Lomirium Diagnostics Report"))
+        XCTAssertTrue(contents.contains("Zyrium Diagnostics Report"))
         XCTAssertTrue(contents.contains(LomiriumIdentity.version))
         XCTAssertTrue(contents.contains("Linux version 6.18.60-kernarium"))
     }

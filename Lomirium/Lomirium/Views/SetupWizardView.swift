@@ -4,9 +4,9 @@ import SwiftUI
 import LomiriumCore
 import UniformTypeIdentifiers
 
-/// Guided 7-step Ubuntu Touch installation wizard requiring zero manual shell commands:
+/// Guided 7-step ztOS installation wizard requiring zero manual shell commands:
 /// 1. Select version -> 2. Resumable download -> 3. SHA-256 verification ->
-/// 4. RootFS staging -> 5. Virtual disk setup -> 6. First boot -> 7. Live Lomiri display.
+/// 4. RootFS staging -> 5. Virtual disk setup -> 6. First boot -> 7. Live ztMETRO display.
 struct SetupWizardView: View {
     @Bindable var controller: LomiriumRuntimeController
     @Environment(\.dismiss) private var dismiss
@@ -35,7 +35,7 @@ struct SetupWizardView: View {
                 .padding(16)
             }
             .background(LomiriumTheme.oledBlack.ignoresSafeArea())
-            .navigationTitle("Ubuntu Touch Setup")
+            .navigationTitle("ztOS Setup")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -46,7 +46,7 @@ struct SetupWizardView: View {
             }
             .task {
                 diskSizeGiB = Double(controller.configuration.virtualDiskGiB)
-                let manifestURLString = Bundle.main.object(forInfoDictionaryKey: "LomiriumManifestURL") as? String
+                let manifestURLString = Bundle.main.object(forInfoDictionaryKey: "ZyriumManifestURL") as? String
                 let url = manifestURLString.flatMap(URL.init(string:))
                 await downloader.fetchManifest(from: url)
             }
@@ -96,7 +96,7 @@ struct SetupWizardView: View {
     private var versionSelectionSection: some View {
         VStack(spacing: 14) {
             if downloader.isLoadingManifest {
-                ProgressView("Loading Ubuntu Touch manifest...")
+                ProgressView("Loading ztOS manifest...")
                     .padding(24)
             } else if downloader.availableReleases.isEmpty {
                 VStack(spacing: 10) {
@@ -116,6 +116,12 @@ struct SetupWizardView: View {
                 }
             }
 
+            if controller.hasLegacyInstallation {
+                Label("Your Ubuntu Touch installation stays separate. Zyrium starts with a new ztOS disk. Personal files are not copied automatically.", systemImage: "externaldrive.badge.checkmark")
+                    .font(.footnote)
+                    .foregroundStyle(LomiriumTheme.textSecondary)
+            }
+
             // Virtual disk allocation slider
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
@@ -132,7 +138,7 @@ struct SetupWizardView: View {
                     step: 2
                 )
                 .tint(LomiriumTheme.accentPurple)
-                Text("Sparse ext4 storage for user data, settings, and Ubuntu Touch Click apps. Only consumes space actually written.")
+                Text("Sparse ext4 storage for user data, settings, and ztOS applications. Only consumes space actually written.")
                     .font(.caption)
                     .foregroundStyle(LomiriumTheme.textSecondary)
             }
@@ -178,7 +184,7 @@ struct SetupWizardView: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
                 } else {
-                    Label("Import Local ARM64 RootFS (.erofs / .ext4)", systemImage: "folder.badge.plus")
+                    Label("Import Zyrium ztOS image (.erofs / .ext4)", systemImage: "folder.badge.plus")
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
@@ -191,7 +197,7 @@ struct SetupWizardView: View {
         }
     }
 
-    private func releaseRow(_ release: UbuntuTouchRelease) -> some View {
+    private func releaseRow(_ release: GuestRelease) -> some View {
         let isSelected = downloader.selectedRelease?.id == release.id
         return Button {
             downloader.selectedRelease = release
@@ -204,7 +210,7 @@ struct SetupWizardView: View {
                     Text(release.name)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(LomiriumTheme.textPrimary)
-                    Text("\(release.version) • \(release.ubuntuBase) • \(ByteCountFormatter.string(fromByteCount: release.sizeBytes, countStyle: .file))")
+                    Text("\(release.version) • \(release.systemBase) • \(ByteCountFormatter.string(fromByteCount: release.sizeBytes, countStyle: .file))")
                         .font(.caption)
                         .foregroundStyle(LomiriumTheme.textSecondary)
                     Text(release.classification.displayBadge)
@@ -286,7 +292,7 @@ struct SetupWizardView: View {
             Image(systemName: "checkmark.seal.fill")
                 .font(.system(size: 48))
                 .foregroundStyle(LomiriumTheme.statusGreen)
-            Text("Ubuntu Touch Installed")
+            Text("ztOS Installed")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(LomiriumTheme.textPrimary)
             Text("Your ARM64 rootfs and persistent ext4 virtual disk are verified and stored offline inside the app sandbox.")
@@ -298,7 +304,7 @@ struct SetupWizardView: View {
                 downloader.currentStep = .liveSession
                 controller.dismissActiveSheetAndStart(recoveryMode: false)
             } label: {
-                Label("Boot Ubuntu Touch Now", systemImage: "play.fill")
+                Label("Boot ztOS Now", systemImage: "play.fill")
                     .font(.headline)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)

@@ -1,3 +1,5 @@
+> **Zyrium 0.2.0** uses [ztOS and ztMETRO](ZTOS.md). The following material records earlier Ubuntu Touch builds.
+
 # Toucharium Compatibility Matrix
 
 **Toucharium 0.1.0-alpha (Codename: Horizon)** by **DKLabs** (`space.dksocial.toucharium`)

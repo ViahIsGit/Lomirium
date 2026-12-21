@@ -1,3 +1,5 @@
+> **Zyrium 0.2.0** uses [ztOS and ztMETRO](ZTOS.md). The following material records earlier Ubuntu Touch builds.
+
 # Ubuntu Touch Porting Notes (`PORTING.md`)
 
 **Lomirium OS 0.1.0 Alpha (Horizon)** runs mainline ARM64 Ubuntu Touch (`24.04-2.x` on Ubuntu `24.04.5 LTS` Noble) without Halium, Android proprietary blobs, or LineageOS vendor partitions.

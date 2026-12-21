@@ -1,3 +1,5 @@
+> **Zyrium 0.2.0** uses [ztOS and ztMETRO](ZTOS.md). The following material records earlier Ubuntu Touch builds.
+
 # Lomirium 0.1.0 Alpha (Horizon) — Checkpoint (Experimental ARM64 IPA Built & Published)
 
 Updated: 2026-12-15T12:07:00Z

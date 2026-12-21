@@ -1,70 +1,30 @@
-<p align="center">
-  <img src="Branding/Lomirium-Horizon-Transparent.svg" alt="Lomirium Horizon Logo" width="160" />
-</p>
+<p align="center"><img src="Branding/Zyrium-Mark.svg" width="144" alt="Zyrium"></p>
+<h1 align="center">Zyrium</h1>
+<p align="center">ztOS on iPhone · DKLabs · 0.2.0 Alpha · Horizon</p>
+<p align="center"><a href="README.pt-BR.md">Português</a> · <a href="https://github.com/ViahIsGit/Lomirium/releases/tag/v0.2.0-alpha">Downloads</a> · <a href="ZTOS.md">Technical notes</a> · <a href="BUILD.md">Build</a> · <a href="UPSTREAM.md">Credits</a></p>
 
-<h1 align="center">Lomirium</h1>
+**Zyrium is the new name of Lomirium.** It runs [ztOS](https://github.com/Zerone-Laboratories/ztOS) by Zerone Laboratories locally on iOS 26 or later. The ARM64 system uses Arch Linux ARM, greetd and the ztMETRO Wayland desktop. The SwiftUI app retains the Horizon colors, Kernarium runtime, touch and keyboard controls, guest files, clipboard, backups, console and Developer Tools.
 
-<p align="center">
-  <strong>Lomirium — Ubuntu Touch on iOS. Free and open source.</strong><br/>
-  <code>0.1.3-alpha</code> (Codename: <strong>Horizon</strong>) · Experimental Build · Maintained by <strong>DKLabs</strong><br/>
-  Bundle ID: <code>space.dksocial.lomirium</code> · License: <code>GPL-2.0-or-later</code>
-</p>
+<img align="right" src="Branding/Zyrium-Horizon.png" width="150" alt="Horizon OLED wallpaper">
 
-<p align="center">
-  <a href="README.pt-BR.md">Português (Brasil)</a> ·
-  <a href="BUILD.md">Build Guide</a> ·
-  <a href="TEST-REPORT.md">Test Report</a> ·
-  <a href="UPSTREAM.md">Upstream Credits</a> ·
-  <a href="CHECKPOINT.md">Checkpoint</a>
-</p>
+## Install the alpha
 
-## 0.1.3 Alpha — Keyboard
+1. Back up your stopped guest and export personal files before upgrading. Keep the same signing identity and app container if updating Lomirium. Deleting the app can erase **both** installations.
+2. Download [Zyrium-0.2.0-alpha.ipa](https://github.com/ViahIsGit/Lomirium/releases/download/v0.2.0-alpha/Zyrium-0.2.0-alpha.ipa). Sign it with a compatible sideloading tool or your Apple development account before installing.
+3. In **ztOS Setup**, select **Download & Install**. Alternatively, import [Zyrium-ztOS-arm64.erofs](https://github.com/ViahIsGit/Lomirium/releases/download/v0.2.0-alpha/Zyrium-ztOS-arm64.erofs) from Files after verifying SHA-256. The upstream QEMU disk and the companion tar archive cannot boot directly in this app.
+4. Start with **2 vCPUs, 3072 MiB, Automatic graphics and Interpreter**. The virtual Ethernet adapter uses the active iOS connection, which may include cellular data. The guest has no direct control of the iPhone Wi-Fi radio.
+5. The upstream local account is `zerone`, initial password `toor`. Change the password with `passwd` after first boot. SSH is disabled by default.
 
-The app restores the on-screen keyboard focus when the guest display appears and leaves space for it. Ubuntu Touch keeps Maliit available with its virtual keyboard device, including a one-time migration for existing homes. Physical iPhone validation remains pending.
+ztOS uses its own ext4 data disk. The old Ubuntu Touch overlay, settings, backups and download state remain separate. Personal files are not copied automatically. To return to the earlier system, reinstall [Lomirium 0.1.3](https://github.com/ViahIsGit/Lomirium/releases/tag/v0.1.3-alpha) over the app using the same identity and container.
 
-## 0.1.2 Alpha — Horizon Hotfix
+## Runtime and recovery
 
-Use IPA build 4 with the EROFS from the same release. The bundle ID is `space.dksocial.lomirium`. Back up the stopped guest. Use **Settings → Storage → Import Compatible Image** to replace the EROFS and keep the user disk. [Release downloads](https://github.com/ViahIsGit/Lomirium/releases/tag/v0.1.2-alpha)
+Automatic graphics checks VirtIO 3D, EGL and a real buffer swap before selecting VirGL. The fallback is Mesa llvmpipe. **Developer Tools → Recovery** restarts ztMETRO through greetd or changes rendering until reboot. Save open work first. Use the console to inspect the current boot and export diagnostics.
 
-- **Graphics.** Automatic probes VirtIO GPU through DRM and renders and swaps a GBM/EGL surface before choosing VirGL. On iPhone the shared Kernarium renderer uses Zink and KosmicKrisp over Metal. The guest can fall back to llvmpipe. Developer Tools displays the probe result.
-- **Performance.** Adaptive resolution uses up to 65% of the native scale with the interpreter or software rendering. Native resolution remains available. Lomirium enables the same host shader cache used by Andarium.
-- **JIT.** In **Settings → JIT & Execution Engine**, choose **Connect External JIT Provider** while the VM is stopped. Attach a provider that implements Kernarium’s executable-memory protocol to the displayed process and return to Lomirium. Wait for **JIT Ready**. StikDebug has a convenience button. Providers that only attach or detach require further integration. The interpreter remains the default.
-- **Networking.** NetworkManager configures IP and DNS over virtual Ethernet using DHCP. Ubuntu uses the iPhone’s active connection, including Wi-Fi. The upgrade migrates the invalid resolver from older images and preserves manually configured DNS.
-- **Apps.** Morph Browser and Ubuntu Touch System Settings use Lomiri’s Wayland socket. The image includes Galculator, Mousepad, Ristretto and Xarchiver for calculations, text, images and archives.
-- **Branding.** The Launcher, About screen and Plymouth splash use the Horizon app mark.
+JIT is optional. An external provider must implement the Kernarium executable-memory protocol. Performance, hardware graphics, touch and stability on iPhone still require physical validation. See the [test report](TEST-REPORT.md).
 
-[Technical report and validation](HORIZON-HOTFIX.md). Older results below refer to the previous build.
----
+The bundle ID remains `space.dksocial.lomirium`. The distribution URLs retain the GitHub repository name. [App icon](Branding/Zyrium-Mark.svg) · [Wallpaper](Branding/Zyrium-Horizon.png) · [Changelog](CHANGELOG.md)
 
-> [!WARNING]
-> This is an alpha build. The Actions IPA needs compatible signing before installation on an iPhone. See the [technical report](HORIZON-HOTFIX.md) for the QEMU results and remaining device checks.
+## Licenses
 
-## Overview
-
-**Lomirium** is a free, open-source native SwiftUI iOS application by **DKLabs** designed to run **real ARM64 Ubuntu Touch (`24.04-2.x` mainline)** — Linux kernel, `systemd`, `D-Bus`, **Mir**, **Lomiri**, Qt, Maliit, and Mesa — **locally and offline on iOS (iOS 26.0+)** without jailbreak, without LiveContainer, without ads/paywalls, and without remote streaming or WebViews.
-
-Built on the GPL-2.0-or-later [**Kernarium**](https://github.com/imxieyi/Kernarium) runtime with selective GPL-2.0-or-later Ubuntu Touch virtual-device compatibility adaptations documented in [UPSTREAM.md](UPSTREAM.md).
-
-## Verified vs. Experimental Status
-
-| Component | Status | Details |
-|---|---|---|
-| Ubuntu Touch `24.04-2.x` ARM64 RootFS (`1,108` packages) | **Verified (Linux + QEMU serial)** | Read-only EROFS (`lz4hc,9`, `fsck.erofs` OK) + persistent ext4 overlay (`e2fsck` recovery without reformatting) |
-| Persistent Lomirium OS Branding (Dark OLED, `#8B5CF6`, Horizon) | **Verified live in guest** | Applies to new users automatically; user wallpaper overrides persist; preserves `ID=ubuntu` / `noble` APT compatibility |
-| Native SwiftUI iOS App (`Lomirium/`) + Diagnostics | **Static/ABI verified; macOS IPA CI configured** | 23 Swift files validated against 278 Kernarium C symbols; includes kernel console, boot/Mir/Lomiri diagnostics, `ShareLink` log export, Recovery Mode, JIT detection |
-| Graphical Lomiri Session on iOS / Kernarium Metal/KosmicKrisp | **Experimental (Pending physical iOS test)** | Pending on-device validation with the ARM64 experimental IPA |
-
-## Documentation
-
-- [BUILD.md](BUILD.md) — Local macOS/Xcode and Linux RootFS reproduction instructions
-- [PORTING.md](PORTING.md) — Mainline Ubuntu Touch `24.04-2.x` porting notes
-- [COMPATIBILITY.md](COMPATIBILITY.md) — Subsystem and hardware compatibility matrix
-- [TEST-REPORT.md](TEST-REPORT.md) — Honest test provenance across Linux, QEMU, and iOS
-- [UPSTREAM.md](UPSTREAM.md) — Upstream repositories, commits, reused files, and licenses
-
-## Upstream Credits & License
-
-Lomirium is released under **GPL-2.0-or-later** ([LICENSE](LICENSE)) and builds upon:
-- [**Kernarium & Andarium**](https://github.com/imxieyi/Kernarium) (`GPL-2.0-or-later`, commit `66be6aed2249`)
-- Selective GPL-2.0-or-later Ubuntu Touch compatibility adaptations from [**kobewang126/Kernarium**](https://github.com/kobewang126/Kernarium/tree/release) (`c86faa29ce00`, fully itemized in [UPSTREAM.md](UPSTREAM.md))
-- **Ubuntu 24.04.5 LTS**, **UBports Ubuntu Touch 24.04-2.x**, **Lomiri**, **Canonical Mir**, and **Mesa**
+Zyrium and the [Kernarium / Andarium](https://github.com/imxieyi/Kernarium) host are GPL-2.0-or-later. The independent ztOS userspace and applications are GPL-3.0-or-later. The guest includes software under individual licenses. [Source, revisions and historical Ubuntu Touch credits](UPSTREAM.md).

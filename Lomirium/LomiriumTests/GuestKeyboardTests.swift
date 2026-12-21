@@ -2,7 +2,7 @@
 
 import UIKit
 import XCTest
-@testable import Lomirium
+@testable import Zyrium
 
 @MainActor
 final class GuestKeyboardTests: XCTestCase {

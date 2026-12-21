@@ -14,7 +14,7 @@ enum GuestBridgeError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .guestNotRunning:
-            return "Ubuntu Touch guest is not currently running."
+            return "ztOS guest is not currently running."
         case .connectFailed(let code):
             return "Could not connect to toucharium-agent on vsock port \(LomiriumIdentity.guestAgentVsockPort) (errno \(-code))."
         case .ioFailed(let detail):
@@ -26,7 +26,7 @@ enum GuestBridgeError: Error, LocalizedError {
 }
 
 /// Real AF_VSOCK client communicating over `kernarium_runtime_loader_connect_vsock`
-/// with `/usr/local/bin/toucharium-agent` running inside the Ubuntu Touch guest.
+/// with `/usr/local/bin/toucharium-agent` running inside the ztOS guest.
 actor LomiriumGuestBridge {
     private let port: UInt32
     private let connectTimeoutMs: UInt32
@@ -127,7 +127,7 @@ actor LomiriumGuestBridge {
         return text
     }
 
-    func listFiles(path: String = "/home/phablet") throws -> [GuestFileEntry] {
+    func listFiles(path: String = "/home/zerone") throws -> [GuestFileEntry] {
         let resp = try send(.listFiles(path: path))
         return resp.entries ?? []
     }

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-name: Build Lomirium iOS ARM64 Runtime & Experimental IPA
+name: Build Zyrium iOS ARM64 Runtime & Experimental IPA
 
 on:
   push:
@@ -16,13 +16,13 @@ on:
   workflow_dispatch:
     inputs:
       macos_runner:
-        description: "GitHub Actions macOS runner label (e.g. macos-26 or macos-latest)"
+        description: "GitHub Actions macOS runner label (e.g. macos-26 or macos-15)"
         type: string
-        default: "macos-latest"
+        default: "macos-15"
       release_tag:
         description: "GitHub Release tag to attach the built IPA & checksums"
         type: string
-        default: "v0.1.3-alpha"
+        default: "v0.2.0-alpha"
 
 permissions:
   contents: write
@@ -33,13 +33,13 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     steps:
-      - name: Checkout Lomirium
+      - name: Checkout Zyrium
         uses: actions/checkout@v4
 
       - name: Validate iOS project C-ABI, plists, Horizon assets & boot ramdisk tests
         run: |
           python3 tools/rootfs/toucharium/validate-ios-project.py
-          python3 -m unittest tests/tooling/rootfs/test_toucharium_keyboard.py tests/tooling/rootfs/test_boot_ramdisk_persist.py -v
+          python3 -m unittest tests/tooling/rootfs/test_toucharium_keyboard.py tests/tooling/rootfs/test_boot_ramdisk_persist.py tests/tooling/rootfs/test_ztos_guest.py -v
 
       - name: Restore cached ARM64 boot base archive
         id: cache-boot-base
@@ -100,12 +100,12 @@ jobs:
           retention-days: 14
 
   build-ios-ipa:
-    name: Build Kernarium ARM64 Runtime & Lomirium Experimental IPA (macOS)
-    runs-on: ${{ inputs.macos_runner || 'macos-latest' }}
+    name: Build Kernarium ARM64 Runtime & Zyrium Experimental IPA (macOS)
+    runs-on: ${{ inputs.macos_runner || 'macos-15' }}
     needs: validate-and-boot-base
     timeout-minutes: 240
     steps:
-      - name: Checkout Lomirium
+      - name: Checkout Zyrium
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -121,7 +121,7 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version
           swift --version
 
-      - name: Test Lomirium core
+      - name: Test Zyrium core
         run: swift test --package-path Lomirium/LomiriumCore
 
       - name: Configure Git identity for deterministic upstream patch replay
@@ -343,7 +343,7 @@ jobs:
           path: .build/kernarium-xcframeworks
           key: macos-ios-xcfw-v1-${{ hashFiles('darwin/**', 'Kernarium/PrivacyManifests/**', 'Kernarium/Runtime/**', 'Kernarium/scripts/package-ios-frameworks.sh', 'tools/rootfs/boot-ramdisk/init', 'kernel/mainline-6.18/config/**') }}
 
-      - name: Build Lomirium Release ARM64 IPA (Signed via Secrets or Unsigned for Sideload)
+      - name: Build Zyrium Release ARM64 IPA (Signed via Secrets or Unsigned for Sideload)
         env:
           APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
@@ -366,8 +366,8 @@ jobs:
             echo "$APPLE_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$HOME/Library/MobileDevice/Provisioning Profiles/lomirium.mobileprovision"
 
             xcodebuild build \
-              -project Lomirium/Lomirium.xcodeproj \
-              -scheme Lomirium \
+              -project Lomirium/Zyrium.xcodeproj \
+              -scheme Zyrium \
               -configuration Release \
               -sdk iphoneos \
               -destination "generic/platform=iOS" \
@@ -376,8 +376,8 @@ jobs:
           else
             echo "No Apple signing credentials configured — building unsigned sideloadable ARM64 IPA"
             xcodebuild build \
-              -project Lomirium/Lomirium.xcodeproj \
-              -scheme Lomirium \
+              -project Lomirium/Zyrium.xcodeproj \
+              -scheme Zyrium \
               -configuration Release \
               -sdk iphoneos \
               -destination "generic/platform=iOS" \
@@ -387,20 +387,24 @@ jobs:
               CODE_SIGN_IDENTITY=""
           fi
 
-          APP_BUNDLE=".build/xcode-derived-ios/Build/Products/Release-iphoneos/Lomirium.app"
+          APP_BUNDLE=".build/xcode-derived-ios/Build/Products/Release-iphoneos/Zyrium.app"
           test -d "$APP_BUNDLE"
 
           echo "=== Verifying Bundle ID, architecture, and embedded frameworks ==="
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_BUNDLE/Info.plist")" = "space.dksocial.lomirium"
-          lipo -info "$APP_BUNDLE/Lomirium"
+          lipo -info "$APP_BUNDLE/Zyrium"
+          test -s "$APP_BUNDLE/Assets.car"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIcons:CFBundlePrimaryIcon" "$APP_BUNDLE/Info.plist"
+          cmp manifests/ztos-manifest.json "$APP_BUNDLE/ztos-manifest.json"
+          test "$(plutil -extract CFBundleDisplayName raw "$APP_BUNDLE/Info.plist")" = Zyrium
           ls -la "$APP_BUNDLE/Frameworks/"
           for fw in KRuntime_6_18_4K.framework MesaEGL.framework MesaGallium.framework KosmicKrisp.framework; do
             test -d "$APP_BUNDLE/Frameworks/$fw" || { echo "MISSING embedded framework: $fw"; exit 1; }
           done
 
-          cp -R "$APP_BUNDLE" .build/ipa-staging/Payload/Lomirium.app
-          (cd .build/ipa-staging && zip -qry "../release/Lomirium-0.1.3-alpha.ipa" Payload)
-          (cd .build/release && shasum -a 256 Lomirium-0.1.3-alpha.ipa > SHA256SUMS.ios)
+          cp -R "$APP_BUNDLE" .build/ipa-staging/Payload/Zyrium.app
+          (cd .build/ipa-staging && zip -qry "../release/Zyrium-0.2.0-alpha.ipa" Payload)
+          (cd .build/release && shasum -a 256 Zyrium-0.2.0-alpha.ipa > SHA256SUMS.ios)
           ls -lh .build/release/
           cat .build/release/SHA256SUMS.ios
 
@@ -409,26 +413,26 @@ jobs:
         run: |
           rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/lomirium-ci.keychain-db"
 
-      - name: Upload Lomirium Experimental ARM64 IPA & checksums
+      - name: Upload Zyrium Experimental ARM64 IPA & checksums
         uses: actions/upload-artifact@v4
         with:
-          name: lomirium-ios-ipa
+          name: zyrium-ios-ipa
           path: |
-            .build/release/Lomirium-0.1.3-alpha.ipa
+            .build/release/Zyrium-0.2.0-alpha.ipa
             .build/release/SHA256SUMS.ios
           retention-days: 30
 
-      - name: Attach IPA & checksums to GitHub Release v0.1.3-alpha
+      - name: Attach IPA & checksums to GitHub Release v0.2.0-alpha
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.3-alpha' }}
+          RELEASE_TAG: ${{ inputs.release_tag || 'v0.2.0-alpha' }}
         run: |
           target="$(gh release view "$RELEASE_TAG" --json isDraft,targetCommitish \
             --jq 'select(.isDraft).targetCommitish' 2>/dev/null || true)"
           if [ "$target" = "$GITHUB_SHA" ]; then
             gh release upload "$RELEASE_TAG" \
-              .build/release/Lomirium-0.1.3-alpha.ipa \
+              .build/release/Zyrium-0.2.0-alpha.ipa \
               .build/release/SHA256SUMS.ios \
               --clobber
           fi

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Shared build settings for Lomirium by DKLabs (Codename: Horizon).
+// Shared build settings for Zyrium by DKLabs (Codename: Horizon).
 // No Apple Team ID, signing certificate, or provisioning profile is hardcoded;
 // local developers or CI workflows supply signing parameters or build unsigned
 // IPAs for AltStore / SideStore sideloading.
 
-PRODUCT_NAME = Lomirium
+PRODUCT_NAME = Zyrium
 PRODUCT_BUNDLE_IDENTIFIER = space.dksocial.lomirium
-MARKETING_VERSION = 0.1.3
-CURRENT_PROJECT_VERSION = 5
+MARKETING_VERSION = 0.2.0
+CURRENT_PROJECT_VERSION = 6
 
 IPHONEOS_DEPLOYMENT_TARGET = 26.0
 SUPPORTED_PLATFORMS = iphoneos iphonesimulator
@@ -23,7 +23,7 @@ ENABLE_USER_SCRIPT_SANDBOXING = NO
 INFOPLIST_FILE = Config/Info.plist
 CODE_SIGN_ENTITLEMENTS = Config/Lomirium.entitlements
 SWIFT_OBJC_BRIDGING_HEADER = Config/Lomirium-Bridging-Header.h
-ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
+ASSETCATALOG_COMPILER_APPICON_NAME = Horizon
 ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor
 
 KERNARIUM_FRAMEWORKS_DIR = $(SRCROOT)/../.build/kernarium-xcframeworks

@@ -68,7 +68,7 @@ struct DeveloperToolsView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     Text(controller.consoleBuffer.fullText.isEmpty
-                         ? "No kernel or serial output yet. Boot Ubuntu Touch to stream live ttyS0 console logs."
+                         ? "No kernel or serial output yet. Boot ztOS to stream live ttyS0 console logs."
                          : controller.consoleBuffer.fullText)
                         .font(.system(.caption2, design: .monospaced))
                         .foregroundStyle(LomiriumTheme.textPrimary)
@@ -152,14 +152,14 @@ struct DeveloperToolsView: View {
                         LabeledContent(service, value: diag.services[service] ?? "unknown")
                     }
                 } else {
-                    Text("Start Ubuntu Touch and tap Query Live Guest Diagnostics to inspect Mir, LightDM, D-Bus, NetworkManager, Mesa renderer, and DRM nodes via AF_VSOCK.")
+                    Text("Start ztOS and tap Query Live Guest Diagnostics to inspect ztMETRO, greetd, D-Bus, NetworkManager, Mesa renderer, and DRM nodes via AF_VSOCK.")
                         .font(.caption)
                         .foregroundStyle(LomiriumTheme.textSecondary)
                 }
             }
 
             Section("System Information") {
-                LabeledContent("Lomirium", value: "\(LomiriumIdentity.version) (\(LomiriumIdentity.codename))")
+                LabeledContent("Zyrium", value: "\(LomiriumIdentity.version) (\(LomiriumIdentity.codename))")
                 LabeledContent("iOS Version", value: UIDevice.current.systemVersion)
                 LabeledContent("Memory Bounds", value: controller.memoryEntitlementsSummary)
                 LabeledContent("JIT Engine", value: controller.jitStatus.shortLabel)
@@ -173,8 +173,8 @@ struct DeveloperToolsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if controller.sessionState.isActive {
-                    ForEach(["display", "session", "software", "automatic"], id: \.self) { action in
-                        Button(["display": "Restart LightDM", "session": "Restart Lomiri",
+                    ForEach(["session", "software", "automatic"], id: \.self) { action in
+                        Button(["session": "Restart ztMETRO",
                                 "software": "Use Mesa software rendering",
                                 "automatic": "Restore automatic graphics"][action] ?? action) {
                             Task {
@@ -188,7 +188,7 @@ struct DeveloperToolsView: View {
                 Label("Recovery Mode Boot", systemImage: "wrench.and.screwdriver.fill")
                     .font(.headline)
                     .foregroundStyle(LomiriumTheme.accentOrange)
-                Text("Boots the ARM64 Ubuntu Touch guest into systemd rescue.target with serial shell access on ttyS0 while keeping your persistent ext4 overlay mounted for inspection or repair.")
+                Text("Boots the ARM64 ztOS guest into systemd rescue.target with serial shell access on ttyS0 while keeping your persistent ext4 overlay mounted for inspection or repair.")
                     .font(.footnote)
                     .foregroundStyle(LomiriumTheme.textSecondary)
 

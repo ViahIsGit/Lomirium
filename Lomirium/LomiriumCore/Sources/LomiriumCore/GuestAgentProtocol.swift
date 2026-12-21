@@ -2,7 +2,7 @@
 
 import Foundation
 
-/// Commands supported by `/usr/local/bin/toucharium-agent` inside the Ubuntu Touch guest
+/// Commands supported by `/usr/local/bin/toucharium-agent` inside the ztOS guest
 /// over `AF_VSOCK` port 5600 (line-delimited JSON).
 public struct GuestAgentRequest: Codable, Sendable, Equatable {
     public let cmd: String
@@ -33,7 +33,7 @@ public struct GuestAgentRequest: Codable, Sendable, Equatable {
         GuestAgentRequest(cmd: "clipboard_set", text: text, path: nil, contentBase64: nil)
     }
 
-    public static func listFiles(path: String = "/home/phablet") -> GuestAgentRequest {
+    public static func listFiles(path: String = "/home/zerone") -> GuestAgentRequest {
         GuestAgentRequest(cmd: "list_files", text: nil, path: path, contentBase64: nil)
     }
 
