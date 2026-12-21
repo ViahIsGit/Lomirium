@@ -1,0 +1,621 @@
+diff --git a/ztmetro/settings/ztsettings.c b/ztmetro/settings/ztsettings.c
+index 03d7a08..bb9bbca 100644
+--- a/ztmetro/settings/ztsettings.c
++++ b/ztmetro/settings/ztsettings.c
+@@ -195,5 +195,5 @@ static const struct { const char *key, *title, *about; } HAPTIC_GROUPS[] = {
+ static const char *const QUICK_IDS[] = { "wifi", "data", "bluetooth", "airplane", "rotation",
+ 	"flashlight", "location", "brightness", "settings", "vibrate", "none" };
+-static const char *const QUICK_NAMES[] = { "Wi-Fi", "Mobile data", "Bluetooth", "Airplane mode",
++static const char *const QUICK_NAMES[] = { "Ethernet", "Mobile data", "Bluetooth", "Airplane mode",
+ 	"Rotation lock", "Flashlight", "Location", "Brightness", "All settings", "Vibration", "(empty)" };
+ #define N_QUICK 11
+@@ -213,5 +213,5 @@ static const struct { const char *name; unsigned color; } ACCENTS[] = {
+ 	{ "orange", 0xfa6800 }, { "amber", 0xf0a30a }, { "yellow", 0xe3c800 },
+ 	{ "brown", 0x825a2c }, { "olive", 0x6d8764 }, { "steel", 0x647687 },
+-	{ "mauve", 0x76608a }, { "taupe", 0x87794e },
++	{ "mauve", 0x76608a }, { "taupe", 0x87794e }, { "Zyrium", 0x8b5cf6 },
+ };
+ #define N_ACCENTS (int)(sizeof(ACCENTS) / sizeof(ACCENTS[0]))
+@@ -701,192 +701,41 @@ static void config_save(void) {
+ }
+ 
+-static char *nm_field(char **cursor) {
+-	char *start = *cursor, *out = start, *in = start;
+-	if (!start) return "";
+-	while (*in && *in != ':' && *in != '\n') {
+-		if (*in == '\\' && in[1]) in++;
+-		*out++ = *in++;
+-	}
+-	*cursor = *in == ':' ? in + 1 : NULL;
+-	*out = 0;
+-	return start;
+-}
+-
+-/*
+- * The Wi-Fi page. NetworkManager takes a second or two to answer, so it is
+- * asked in the background: one shell pipeline prints the radio state, the
+- * networks in range and the saved connections, and the main loop collects
+- * what it prints while the loading dots run. Nothing waits on it.
+- */
+-#define WIFI_QUERY "nmcli radio wifi 2>/dev/null; echo @list; " \
+-	"nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY device wifi list 2>/dev/null; echo @known; " \
+-	"nmcli -t -f NAME connection show 2>/dev/null"
+-
+-static void bt_summary(char *out, size_t size);	/* Bluetooth, below */
+-static FILE *wifi_pipe;
+-static char wifi_buf[16384];
+-static size_t wifi_len;
+-
+-static void wifi_parse(char *text) {
+-	int section = 0, n_known = 0;
+-	static char known[48][64];
+-	app.n_networks = 0;
+-	app.wifi_on = false;
+-	for (char *line = strtok(text, "\n"); line; line = strtok(NULL, "\n")) {
+-		if (strcmp(line, "@list") == 0 || strcmp(line, "@known") == 0) {
+-			section++;
+-		} else if (section == 0) {
+-			app.wifi_on = strncmp(line, "enabled", 7) == 0;
+-		} else if (section == 1 && app.n_networks < MAX_NETWORKS) {
+-			char *cursor = line;
+-			char *in_use = nm_field(&cursor), *ssid = nm_field(&cursor);
+-			char *signal = nm_field(&cursor), *security = nm_field(&cursor);
+-			bool seen = !ssid[0];
+-			for (int i = 0; i < app.n_networks; i++) {
+-				if (strcmp(app.networks[i].ssid, ssid) == 0) seen = true;
+-			}
+-			if (seen) continue;
+-			struct network *n = &app.networks[app.n_networks++];
+-			snprintf(n->ssid, sizeof(n->ssid), "%s", ssid);
+-			n->signal = atoi(signal);
+-			n->secured = security[0] && strcmp(security, "--") != 0;
+-			snprintf(n->security, sizeof(n->security), "%s", n->secured ? security : "open");
+-			n->in_use = in_use[0] == '*';
+-		} else if (section == 2 && n_known < 48) {
+-			char *cursor = line;
+-			snprintf(known[n_known++], 64, "%s", nm_field(&cursor));
+-		}
+-	}
+-	for (int i = 0; i < app.n_networks; i++) {
+-		struct network *n = &app.networks[i];
+-		n->known = n->in_use;
+-		for (int k = 0; k < n_known; k++) {
+-			if (strcmp(known[k], n->ssid) == 0) n->known = true;
+-		}
+-	}
+-	if (!app.wifi_on) app.n_networks = 0;
+-}
++#include "zyrium-pages.h"
+ 
+-/* The network being joined with a password just typed, and that password. */
++static void bt_summary(char *out, size_t size);
+ static char wifi_joining[64], wifi_join_ssid[64], wifi_password[80];
+ static bool wifi_show_password, wifi_typing;
++static FILE *wifi_pipe;
+ 
+-static void wifi_ready(int fd, void *data) {
+-	ssize_t n = read(fd, wifi_buf + wifi_len, sizeof(wifi_buf) - 1 - wifi_len);
+-	if (n > 0) {
+-		wifi_len += (size_t)n;
+-		if (wifi_len < sizeof(wifi_buf) - 1) return;	/* more to come */
+-	}
+-	zmc_watch_fd(fd, NULL, NULL);
+-	pclose(wifi_pipe);
+-	wifi_pipe = NULL;
+-	wifi_buf[wifi_len] = 0;
+-	wifi_parse(wifi_buf);
+-	app.wifi_loading = false;
+-	app.wifi_status[0] = 0;
+-	if (wifi_joining[0]) {
+-		/* a network was being joined: did it take? */
+-		bool joined = false;
+-		for (int i = 0; i < app.n_networks; i++) {
+-			joined |= app.networks[i].in_use && strcmp(app.networks[i].ssid, wifi_joining) == 0;
+-		}
+-		snprintf(app.wifi_status, sizeof(app.wifi_status), joined ? "connected to %.40s" :
+-			"could not connect to %.40s: check the password", wifi_joining);
+-		wifi_joining[0] = 0;
+-	}
+-	zmc_busy(false);
+-	zmc_redraw();
+-}
+-
+-/* Ask again, after running `first` (a shell command, or NULL). */
+-static void wifi_refresh(const char *first) {
+-	if (wifi_pipe) return;	/* an answer is already on its way */
+-	char command[1024];
+-	snprintf(command, sizeof(command), "%s%s" WIFI_QUERY, first ? first : "", first ? "; " : "");
+-	wifi_pipe = popen(command, "r");
+-	if (!wifi_pipe) return;
+-	wifi_len = 0;
+-	app.wifi_loading = true;
+-	zmc_watch_fd(fileno(wifi_pipe), wifi_ready, NULL);
+-	zmc_busy(true);
+-}
+-
+-/* The same, waiting for the answer: only for drawing a page into a file. */
+-static void wifi_load(void) {
+-	FILE *p = popen(WIFI_QUERY, "r");
+-	if (!p) return;
+-	wifi_len = fread(wifi_buf, 1, sizeof(wifi_buf) - 1, p);
+-	pclose(p);
+-	wifi_buf[wifi_len] = 0;
+-	wifi_parse(wifi_buf);
+-}
+-
+-
+-/* The hub shows the connection under "Wi-Fi". Asking NetworkManager takes a
+- * tenth of a second or more, and a page is drawn on the same thread as every
+- * frame, so it is asked in the background: the hub shows what it said last,
+- * and is drawn again when a different answer arrives. */
+-static char summary_now[96];
+-static uint32_t summary_at;
+-static FILE *summary_pipe;
+-static char summary_buf[1024];
+-static size_t summary_len;
+-
+-static void summary_parse(const char *text, char *out, size_t size) {
+-	char line[160];
+-	snprintf(out, size, "off");
+-	while (*text) {
+-		size_t n = strcspn(text, "\n");
+-		snprintf(line, sizeof(line), "%.*s", (int)(n < sizeof(line) - 1 ? n : sizeof(line) - 1), text);
+-		text += n + (text[n] ? 1 : 0);
+-		char *cursor = line;
+-		char *type = nm_field(&cursor), *state = nm_field(&cursor), *name = nm_field(&cursor);
+-		if (strcmp(type, "wifi") == 0) {
+-			if (strcmp(state, "connected") == 0) {
+-				snprintf(out, size, "%s", name);
+-			} else if (strcmp(state, "unavailable") != 0) {
+-				snprintf(out, size, "not connected");
+-			}
+-			break;
+-		}
+-	}
+-}
+-
+-static void summary_ready(int fd, void *data) {
+-	ssize_t n = read(fd, summary_buf + summary_len, sizeof(summary_buf) - 1 - summary_len);
+-	if (n > 0) {
+-		summary_len += (size_t)n;
+-		if (summary_len < sizeof(summary_buf) - 1) return;	/* more to come */
+-	}
+-	zmc_watch_fd(fd, NULL, NULL);
+-	pclose(summary_pipe);
+-	summary_pipe = NULL;
+-	summary_buf[summary_len] = 0;
+-	char fresh[96];
+-	summary_parse(summary_buf, fresh, sizeof(fresh));
+-	if (strcmp(fresh, summary_now) != 0) {
+-		snprintf(summary_now, sizeof(summary_now), "%s", fresh);
+-		zmc_redraw();	/* only when it says something new */
+-	}
++static void ethernet_done(int fd, void *data) {
++    char buf[64];
++    if (read(fd, buf, sizeof(buf)) > 0) return;
++    zmc_watch_fd(fd, NULL, NULL);
++    int status = pclose(wifi_pipe);
++    wifi_pipe = NULL;
++    app.wifi_loading = false;
++    const char *message = "Could not reconnect. Check the iPhone connection and try again.";
++    if (status == 0 && *zyrium_ethernet().device) message = "Ethernet ready. DNS lookup passed.";
++    else if (WIFEXITED(status) && WEXITSTATUS(status) == 2)
++        message = "Ethernet configured. DNS lookup failed.";
++    snprintf(app.wifi_status, sizeof(app.wifi_status), "%s", message);
++    zmc_busy(false);
++    zmc_redraw();
+ }
+ 
+-static void wifi_summary(char *out, size_t size) {
+-	uint32_t now = zmc_now_ms();
+-	if (!zmc.configured) {
+-		/* drawing a page into a file: wait for the answer */
+-		FILE *p = popen("nmcli -t -f TYPE,STATE,CONNECTION device 2>/dev/null", "r");
+-		size_t len = p ? fread(summary_buf, 1, sizeof(summary_buf) - 1, p) : 0;
+-		if (p) pclose(p);
+-		summary_buf[len] = 0;
+-		summary_parse(summary_buf, summary_now, sizeof(summary_now));
+-	} else if (!summary_pipe && (!summary_at || now - summary_at > 5000)) {
+-		summary_at = now;
+-		summary_pipe = popen("nmcli -t -f TYPE,STATE,CONNECTION device 2>/dev/null", "r");
+-		if (summary_pipe) {
+-			summary_len = 0;
+-			zmc_watch_fd(fileno(summary_pipe), summary_ready, NULL);
+-		}
+-	}
+-	snprintf(out, size, "%s", summary_now[0] ? summary_now : "\u2026");
++/* Only this fixed, user-initiated request runs nmcli. Never wait on the UI thread. */
++static void wifi_refresh(const char *unused) {
++    if (wifi_pipe) return;
++    wifi_pipe = popen("timeout 6 nmcli -w 4 networking on >/dev/null 2>&1; "
++        "timeout 22 nmcli -w 19 connection up id 'Zyrium Ethernet' >/dev/null 2>&1 || exit 1; "
++        "timeout 9 getent ahostsv4 example.com >/dev/null 2>&1 || exit 2", "r");
++    if (!wifi_pipe) {
++        snprintf(app.wifi_status, sizeof(app.wifi_status), "Could not start NetworkManager.");
++        return;
++    }
++    app.wifi_status[0] = 0;
++    app.wifi_loading = true;
++    zmc_watch_fd(fileno(wifi_pipe), ethernet_done, NULL);
++    zmc_busy(true);
+ }
+ 
+@@ -930,5 +779,5 @@ static int brightness_now(void);
+ static double draw_main(cairo_t *cr) {
+ 	double y = zmc_pivot_next(cr, "system", "applications", ACT_OPEN_PAGE, PAGE_APPS);
+-	char detail[128], wifi[96];
++	char detail[128];
+ 
+ 	snprintf(detail, sizeof(detail), "accent: %s, %d columns",
+@@ -945,6 +794,8 @@ static double draw_main(cairo_t *cr) {
+ 	y = zmc_entry(cr, y, "passcode", pc_summary(), ACT_OPEN_PAGE, PAGE_PASSCODE);
+ 
+-	wifi_summary(wifi, sizeof(wifi));
+-	y = zmc_entry(cr, y, "Wi-Fi", wifi, ACT_OPEN_PAGE, PAGE_WIFI);
++    struct zyrium_link link = zyrium_ethernet();
++    snprintf(detail, sizeof(detail), *link.device ? "iPhone  ·  %s" : "waiting for the iPhone link", link.address);
++    y = zmc_entry(cr, y, "Ethernet", detail, ACT_OPEN_PAGE, PAGE_WIFI);
++    y = zmc_entry(cr, y, "about", "Zyrium  ·  DKLabs  ·  ztOS", ACT_OPEN_PAGE, PAGE_ABOUT);
+ 
+ 	bt_summary(detail, sizeof(detail));
+@@ -992,5 +843,4 @@ static double draw_main(cairo_t *cr) {
+ 	y = zmc_entry(cr, y, "date + region", "date, time zone and regional formats", ACT_OPEN_PAGE, PAGE_DATE);
+ 
+-	y = zmc_entry(cr, y, "about", "Samsung Galaxy S9, ztOS Mobile", ACT_OPEN_PAGE, PAGE_ABOUT);
+ 
+ 	return y + 20;
+@@ -2146,72 +1996,4 @@ static void bt_tick(void) {
+ }
+ 
+-static double draw_wifi(cairo_t *cr) {
+-	double y = zmc_header(cr, "Wi-Fi");
+-	y = zmc_switch(cr, y, "Wi-Fi networking", app.wifi_on, ACT_WIFI_RADIO);
+-	y = zmc_switch(cr, y, "Suspend Wi-Fi on sleep", app.wifi_suspend, ACT_WIFI_SUSPEND);
+-
+-	if (app.wifi_status[0]) {
+-		zmc_set_rgb(cr, ACCENTS[app.accent].color);
+-		y += zmc_text(cr, app.wifi_status, FONT_REGULAR, 13.5, MARGIN, y - 6, zmc.width - 2 * MARGIN) + 10;
+-	}
+-	if (!app.wifi_on) {
+-		return y;
+-	}
+-	if (app.wifi_loading && app.n_networks == 0) {
+-		cairo_set_source_rgb(cr, 0.6, 0.6, 0.6);
+-		zmc_text(cr, "looking for networks…", FONT_REGULAR, 13.5, MARGIN, y, 0);
+-		return y + 40;
+-	}
+-
+-	double menu_at = -1;
+-	for (int i = 0; i < app.n_networks; i++) {
+-		struct network *n = &app.networks[i];
+-		char detail[96];
+-		snprintf(detail, sizeof(detail), "%s", n->in_use ? "connected" :
+-			n->known ? (n->secured ? "saved, secured" : "saved, open") :
+-			n->secured ? "secured" : "open");
+-		/* the fan, as many of its arcs lit as the signal has */
+-		if (n->in_use) {
+-			zmc_set_rgb(cr, ACCENTS[app.accent].color);
+-		} else {
+-			zmc_fg(cr);
+-		}
+-		zmc_wifi_glyph(cr, MARGIN - 2, y + 8, 30, wifi_bars_of(n->signal));
+-		zmc_text_line(cr, n->ssid, FONT_SEMILIGHT, 22, MARGIN + 42, y, zmc.width - MARGIN - 42 - 12);
+-		if (n->in_use) {
+-			zmc_set_rgb(cr, ACCENTS[app.accent].color);
+-		} else {
+-			cairo_set_source_rgb(cr, 0.6, 0.6, 0.6);
+-		}
+-		zmc_text(cr, detail, FONT_REGULAR, 12.5, MARGIN + 42, y + 29, 0);
+-		if (n->secured) {
+-			/* a small padlock at the fan's foot */
+-			cairo_set_source_rgb(cr, 0.75, 0.75, 0.75);
+-			cairo_rectangle(cr, MARGIN + 19, y + 30, 9, 7);
+-			cairo_fill(cr);
+-			cairo_set_line_width(cr, 1.5);
+-			cairo_arc(cr, MARGIN + 23.5, y + 30, 3, M_PI, 2 * M_PI);
+-			cairo_stroke(cr);
+-		}
+-		zmc_add_hit(0, y - 4, zmc.width, 56, ACT_WIFI_CONNECT, i);
+-		if (i == wifi_menu) {
+-			menu_at = y + 52;
+-		}
+-		y += 60;
+-	}
+-
+-	zmc_set_rgb(cr, ACCENTS[app.accent].color);
+-	zmc_text(cr, "search again", FONT_SEMILIGHT, 19, MARGIN, y + 8, 0);
+-	zmc_add_hit(0, y, zmc.width, 46, ACT_WIFI_RESCAN, 0);
+-	y += 72;
+-
+-	if (wifi_menu >= 0 && wifi_menu < app.n_networks && menu_at >= 0) {
+-		const char *items[3];
+-		int count = wifi_menu_items(&app.networks[wifi_menu], items);
+-		zmc_menu(cr, menu_at, items, count, ACT_WIFI_MENU, ACT_WIFI_MENU_CLOSE);
+-	}
+-	return y;
+-}
+-
+ /* One network: what the phone knows of it. */
+ static double draw_wifi_net(cairo_t *cr) {
+@@ -2921,59 +2703,4 @@ static double draw_quick(cairo_t *cr) {
+ }
+ 
+-static double draw_about(cairo_t *cr) {
+-	char value[256];
+-	double y = zmc_header(cr, "about");
+-
+-	cairo_set_source_rgb(cr, 0.6, 0.6, 0.6);
+-	zmc_text(cr, "Phone", FONT_REGULAR, 13, MARGIN, y, 0);
+-	zmc_fg(cr);
+-	y += zmc_text(cr, "Samsung Galaxy S9 (SM-G960N starlte)", FONT_SEMILIGHT, 19, MARGIN, y + 18, zmc.width - 2 * MARGIN) + 30;
+-
+-	cairo_set_source_rgb(cr, 0.6, 0.6, 0.6);
+-	zmc_text(cr, "Operating System", FONT_REGULAR, 13, MARGIN, y, 0);
+-	zmc_fg(cr);
+-	y += zmc_text(cr, "ztOS Mobile (Arch Linux ARM)", FONT_SEMILIGHT, 19, MARGIN, y + 18, zmc.width - 2 * MARGIN) + 30;
+-
+-	struct utsname uts;
+-	if (uname(&uts) == 0) {
+-		snprintf(value, sizeof(value), "Linux %s", uts.release);
+-		cairo_set_source_rgb(cr, 0.6, 0.6, 0.6);
+-		zmc_text(cr, "Kernel", FONT_REGULAR, 13, MARGIN, y, 0);
+-		zmc_fg(cr);
+-		y += zmc_text(cr, value, FONT_SEMILIGHT, 19, MARGIN, y + 18, zmc.width - 2 * MARGIN) + 30;
+-	}
+-
+-	cairo_set_source_rgb(cr, 0.6, 0.6, 0.6);
+-	zmc_text(cr, "Shell", FONT_REGULAR, 13, MARGIN, y, 0);
+-	zmc_fg(cr);
+-	y += zmc_text(cr, "ztMETRO (Wayland / wlroots 0.20)", FONT_SEMILIGHT, 19, MARGIN, y + 18, zmc.width - 2 * MARGIN) + 30;
+-
+-	struct sysinfo si;
+-	if (sysinfo(&si) == 0) {
+-		long up = si.uptime;
+-		snprintf(value, sizeof(value), "%ld hours, %ld mins", up / 3600, (up % 3600) / 60);
+-		cairo_set_source_rgb(cr, 0.6, 0.6, 0.6);
+-		zmc_text(cr, "Uptime", FONT_REGULAR, 13, MARGIN, y, 0);
+-		zmc_fg(cr);
+-		y += zmc_text(cr, value, FONT_SEMILIGHT, 19, MARGIN, y + 18, zmc.width - 2 * MARGIN) + 30;
+-	}
+-
+-	double start_y = y;
+-	cairo_set_source_rgb(cr, 0.6, 0.6, 0.6);
+-	zmc_text(cr, "a project by", FONT_REGULAR, 13, MARGIN, y, 0);
+-	zmc_fg(cr);
+-	y += zmc_text(cr, "Zerone Brianstorm AKA Ometh Abeyrathne", FONT_SEMILIGHT, 19, MARGIN, y + 18, zmc.width - 2 * MARGIN) + 26;
+-
+-	if (app.about_show_repo) {
+-		zmc_accent(cr);
+-		y += zmc_text(cr, "https://github.com/Zerone-Laboratories/ztOS", FONT_REGULAR, 13, MARGIN, y, zmc.width - 2 * MARGIN) + 24;
+-	} else {
+-		y += 4;
+-	}
+-	zmc_add_hit(0, start_y - 4, zmc.width, y - start_y + 4, ACT_ABOUT_REPO, 0);
+-
+-	return y + 10;
+-}
+-
+ /* zrnperfd's settings: it runs as root and does the work; this only asks. */
+ /* Power Management: the power-related pages gathered under one category, plus
+@@ -3099,5 +2826,5 @@ static double render_page_content(cairo_t *cr, int p) {
+ 	}
+ 	case PAGE_DISPLAY: return draw_display(cr);
+-	case PAGE_WIFI: return draw_wifi(cr);
++	case PAGE_WIFI: return zyrium_ethernet_page(cr);
+ 	case PAGE_BLUETOOTH: return draw_bluetooth(cr);
+ 	case PAGE_MOBILE: return draw_mobile(cr);
+@@ -3108,5 +2835,5 @@ static double render_page_content(cairo_t *cr, int p) {
+ 	case PAGE_GPU: return draw_gpu(cr);
+ 	case PAGE_KEYBOARD: return draw_keyboard(cr);
+-	case PAGE_ABOUT: return draw_about(cr);
++	case PAGE_ABOUT: return zyrium_about(cr);
+ 	case PAGE_HAPTICS: return draw_haptics(cr);
+ 	case PAGE_QUICK: return draw_quick(cr);
+@@ -3515,5 +3242,5 @@ static void activate(int action, int arg) {
+ 		break;
+ 	case ACT_WIFI_RESCAN:
+-		wifi_refresh("nmcli device wifi rescan 2>/dev/null; sleep 2");
++		wifi_refresh(NULL);
+ 		break;
+ 	case ACT_PERF_PROFILE: {
+@@ -4000,6 +3727,6 @@ static void arrived(int page) {
+ 		bt_refresh(NULL);	/* the hub's line says whether it is on */
+ 	}
+-	if (page == PAGE_WIFI) {
+-		wifi_refresh(NULL);
++	if (page == PAGE_WIFI || page == PAGE_MAIN) {
++		zmc_every(4000, zyrium_tick);
+ 	} else if (page == PAGE_PERF) {
+ 		perf_load();
+@@ -4043,8 +3770,8 @@ static const struct zmc_app settings = {
+ static const struct { const char *name; enum page page; } pages[] = {
+ 	{ "date", PAGE_DATE }, { "main", PAGE_MAIN }, { "apps", PAGE_APPS }, { "installed-apps", PAGE_INSTALLED_APPS }, { "theme", PAGE_THEME }, { "accents", PAGE_ACCENTS }, { "wallpapers", PAGE_WALLS }, { "display", PAGE_DISPLAY },
+-	{ "wifi", PAGE_WIFI }, { "bluetooth", PAGE_BLUETOOTH }, { "mobile", PAGE_MOBILE }, { "audio", PAGE_AUDIO },
++	{ "ethernet", PAGE_WIFI }, { "wifi", PAGE_WIFI }, { "bluetooth", PAGE_BLUETOOTH }, { "mobile", PAGE_MOBILE }, { "audio", PAGE_AUDIO },
+ 	{ "battery", PAGE_BATTERY }, { "cpu", PAGE_CPU }, { "vm", PAGE_VM },
+ 	{ "gpu", PAGE_GPU }, { "keyboard", PAGE_KEYBOARD }, { "about", PAGE_ABOUT },
+-	{ "perf", PAGE_PERF }, { "power", PAGE_POWER }, { "boost", PAGE_BOOST }, { "dev", PAGE_DEV }, { "haptics", PAGE_HAPTICS }, { "quick", PAGE_QUICK }, { "apn", PAGE_APN }, { "wifijoin", PAGE_WIFI_JOIN }, { "wifinet", PAGE_WIFI_NET },
++	{ "perf", PAGE_PERF }, { "power", PAGE_POWER }, { "boost", PAGE_BOOST }, { "dev", PAGE_DEV }, { "haptics", PAGE_HAPTICS }, { "quick", PAGE_QUICK }, { "apn", PAGE_APN },
+ 	{ "passcode", PAGE_PASSCODE }, { "passcode-entry", PAGE_PASSCODE_ENTRY }, { "passcode-key", PAGE_PASSCODE_KEY },
+ };
+@@ -4060,7 +3787,4 @@ static int render_to_file(const char *name, const char *path) {
+ 	for (size_t i = 0; i < sizeof(pages) / sizeof(pages[0]); i++) {
+ 		if (strcmp(pages[i].name, name) == 0) {
+-			if (pages[i].page == PAGE_WIFI) {
+-				wifi_load();
+-			}
+ 			if (pages[i].page == PAGE_INSTALLED_APPS) installed_load();
+ 			if (pages[i].page == PAGE_BOOST) ib_render_prepare();
+@@ -4093,5 +3817,4 @@ int main(int argc, char **argv) {
+ 	if (argc == 2 && page_named(argv[1]) >= 0) {
+ 		int page = page_named(argv[1]);
+-		if (page == PAGE_WIFI) wifi_load();
+ 		if (page == PAGE_INSTALLED_APPS) installed_load();
+ 		return zmc_run(&settings, page);
+diff --git a/ztmetro/ztmetro.c b/ztmetro/ztmetro.c
+index b14dc72..6a174f9 100644
+--- a/ztmetro/ztmetro.c
++++ b/ztmetro/ztmetro.c
+@@ -3949,5 +3949,5 @@ enum quick {
+ };
+ static const struct { const char *id, *icon, *label; } QUICK[Q_COUNT] = {
+-	{ "wifi", "wifi", "WI-FI" }, { "data", "", "MOBILE DATA" },
++	{ "wifi", "wifi", "ETHERNET" }, { "data", "", "MOBILE DATA" },
+ 	{ "bluetooth", "bluetooth", "BLUETOOTH" }, { "airplane", "airplane", "AIRPLANE MODE" },
+ 	{ "rotation", "rotation", "ROTATION LOCK" }, { "flashlight", "flashlight", "FLASHLIGHT" },
+@@ -4481,7 +4481,7 @@ static void load_config(struct zt_server *server) {
+ 	/* the Lumia Cyan photos, until a choice is saved (an empty one is "none") */
+ 	snprintf(server->start_wall_path, sizeof(server->start_wall_path),
+-		"%s", "/usr/local/share/backgrounds/ztos/Lumia Cyan/Background_01.jpg");
++		"%s", "/usr/local/share/backgrounds/ztos/Zyrium.png");
+ 	snprintf(server->lock_wall_path, sizeof(server->lock_wall_path),
+-		"%s", "/usr/local/share/backgrounds/ztos/Lumia Cyan lock screens/Wallpaper_01.jpg");
++		"%s", "/usr/local/share/backgrounds/ztos/Zyrium.png");
+ 	server->haptics_enabled = true;
+ 	server->haptic_strength = 80;
+@@ -5203,5 +5203,5 @@ static void draw_glyph(struct zt_server *server, cairo_t *cr, const char *icon,
+ #define WALL_TALL	1.6	/* and is this many screens tall, for that */
+ #define WALL_MARGIN	0.2	/* of a screen, above it: what tiles leaving the top show */
+-#define WALL_TINT	0.15	/* black over a tile's window onto the photo, for its label */
++#define WALL_TINT	0.36	/* black over a tile's window onto the photo, for its label */
+ 
+ /* A photo scaled to cover pw x ph pixels and cropped about its middle, as a
+@@ -7232,37 +7232,7 @@ static int read_battery(void) {
+ }
+ 
++#include "zyrium-link.h"
+ static bool wifi_up(void) {
+-	DIR *dir = opendir("/sys/class/net");
+-	struct dirent *entry;
+-	bool up = false;
+-	while (dir && !up && (entry = readdir(dir))) {
+-		char path[300], state[16] = "";
+-		struct stat wst;
+-		/* Only a wireless device counts (wlp1s0 has wireless/ and phy80211):
+-		 * waydroid0, a bridge, also starts with w and always has carrier. */
+-		snprintf(path, sizeof(path), "/sys/class/net/%s/wireless", entry->d_name);
+-		if (entry->d_name[0] == '.' || stat(path, &wst) != 0) {
+-			continue;
+-		}
+-		snprintf(path, sizeof(path), "/sys/class/net/%s/carrier", entry->d_name);
+-		FILE *f = fopen(path, "r");
+-		if (f) {
+-			up = fgets(state, sizeof(state), f) && state[0] == '1';
+-			fclose(f);
+-		}
+-		if (!up) {
+-			snprintf(path, sizeof(path), "/sys/class/net/%s/operstate", entry->d_name);
+-			f = fopen(path, "r");
+-			if (f) {
+-				up = fgets(state, sizeof(state), f) &&
+-					(strncmp(state, "up", 2) == 0 || strncmp(state, "dormant", 7) == 0);
+-				fclose(f);
+-			}
+-		}
+-	}
+-	if (dir) {
+-		closedir(dir);
+-	}
+-	return up;
++    return *zyrium_ethernet().device != 0;
+ }
+ 
+@@ -7396,25 +7366,18 @@ static void draw_signal(cairo_t *cr, double x, double base, double w, double h,
+ static void draw_wifi(cairo_t *cr, double x, double base, double s, int bars,
+ 		double fr, double fg, double fb) {
+-	/* A quarter fan whose corner is the glyph's bottom right. Measured off
+-	 * the Windows Phone 8.1 glyph, as fractions of its size: three bands
+-	 * 0.115 wide with outer edges at 1.0, 0.756 and 0.513, square-ended and
+-	 * flush with the bottom and right edges, and a dot of radius 0.115
+-	 * tucked into the corner. */
+-	static const double outer[3] = { 1.0, 0.756, 0.513 };
+-	double cx = x + s, cy = base, band = s * 0.115;
+-	cairo_save(cr);
+-	cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT);
+-	cairo_set_line_width(cr, band);
+-	for (int i = 0; i < 3; i++) {
+-		/* the bands the signal does not reach stay, dimmed like the bars */
+-		cairo_set_source_rgba(cr, fr, fg, fb, bars >= 3 - i ? 1.0 : 0.35);
+-		cairo_new_sub_path(cr);
+-		cairo_arc(cr, cx, cy, s * outer[i] - band / 2, -M_PI, -M_PI / 2);
+-		cairo_stroke(cr);
+-	}
+-	cairo_set_source_rgb(cr, fr, fg, fb);
+-	cairo_arc(cr, cx - s * 0.115, cy - s * 0.115, s * 0.115, 0, 2 * M_PI);
+-	cairo_fill(cr);
+-	cairo_restore(cr);
++    /* A wired link, with no invented signal strength. */
++    cairo_save(cr);
++    cairo_translate(cr, x, base - s);
++    cairo_scale(cr, s, s);
++    cairo_set_source_rgb(cr, fr, fg, fb);
++    cairo_set_line_width(cr, .105);
++    cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
++    cairo_rectangle(cr, .075, .10, .85, .56);
++    cairo_move_to(cr, .5, .66);
++    cairo_line_to(cr, .5, .90);
++    cairo_move_to(cr, .18, .90);
++    cairo_line_to(cr, .82, .90);
++    cairo_stroke(cr);
++    cairo_restore(cr);
+ }
+ 
+@@ -12121,15 +12084,7 @@ static void shade_activate(struct zt_server *server, int index) {
+ 	case 100 + Q_WIFI:
+ 		hap(server, HAP_TAP, HG_SYSTEM);
+-		server->shade_wifi = !server->shade_wifi;
+-		run_detached("nmcli", "radio", "wifi", server->shade_wifi ? "on" : "off");
+-		if (!server->shade_wifi) {
+-			/* gone now, whatever was last measured */
+-			server->wifi_bars = -1;
+-			server->wifi_read_ms = now_ms();
+-		}
+-		draw_shade(server);
+-		draw_status(server);
+-		damage(server);
+-		break;
++        shade_set_open(server, false);
++        launch_cmd(server, "ztsettings ethernet");
++        break;
+ 	case 100 + Q_DATA:
+ 		/* ztoscorenetworkingd's: it says in its report what came of it */
+@@ -12184,10 +12139,5 @@ static void shade_activate(struct zt_server *server, int index) {
+ 		server->cell_airplane = server->shade_airplane;
+ 		modem_tell(server->shade_airplane ? "airplane on\n" : "airplane off\n");
+-		server->shade_wifi = !server->shade_airplane;
+-		run_detached("nmcli", "radio", "wifi", server->shade_airplane ? "off" : "on");
+-		if (!server->shade_wifi) {
+-			server->wifi_bars = -1;
+-			server->wifi_read_ms = now_ms();
+-		}
++        server->shade_wifi = wifi_up();
+ 		draw_shade(server);
+ 		draw_status(server);
+@@ -12410,5 +12360,5 @@ static const struct { const char *page, *title, *words; } HYPER_SETTINGS[] = {
+ 	{ "theme", "theme", "accent colour color background wallpaper photo start columns" },
+ 	{ "display", "display", "brightness screen timeout scale sleep" },
+-	{ "wifi", "Wi-Fi", "wireless network internet hotspot" },
++	{ "ethernet", "Ethernet", "wifi wi-fi iphone network internet" },
+ 	{ "bluetooth", "Bluetooth", "headset headphones speaker pair audio earbuds" },
+ 	{ "mobile", "cellular + SIM", "mobile data network roaming sim" },
+@@ -14863,17 +14813,7 @@ static void screen_set(struct zt_server *server, bool on) {
+ 		perf_tell("screen off\n");
+ 		pin_file_pages();	/* (what Start and its libraries use, kept through the idle) */
+-		if (server->wifi_suspend && wifi_up()) {
+-			server->wifi_suspended_by_sleep = true;
+-			run_detached("nmcli", "radio", "wifi", "off");
+-			server->wifi_bars = -1;
+-			server->wifi_read_ms = now_ms();
+-		}
+-	}
+-	if (on) {
+-		if (server->wifi_suspended_by_sleep) {
+-			server->wifi_suspended_by_sleep = false;
+-			run_detached("nmcli", "radio", "wifi", "on");
+-			server->wifi_read_ms = 0;
+-		}
++    }
++    if (on) {
++        server->wifi_read_ms = 0;
+ 		server->idle_armed_ms = 0;
+ 		wl_event_source_timer_update(server->net_timer, 1000);

@@ -37,7 +37,12 @@ sudo lsblk -o NAME,PARTLABEL,FSTYPE,SIZE "$loop"
 partition="$loop"p2
 [[ $(sudo blkid -s PARTLABEL -o value "$partition") == ztos-root ]]
 sudo mount -t ext4 -o nodev,nosuid,noexec "$partition" "$root"
-sudo bash "$here/configure.sh" "$root" "$work/probe"
+git clone -q --depth 1 --filter=blob:none --no-checkout --single-branch --branch v0.2.3-BETA-1.3 \
+    https://github.com/Zerone-Laboratories/ztOS.git source
+git -C source sparse-checkout set --no-cone '/ztmetro/'
+git -C source checkout -q
+"$here/build-desktop.sh" "$root" "$work/source"
+sudo bash "$here/configure.sh" "$root" "$work/probe" "$work/source/ztmetro"
 sudo du -sh "$root"
 sudo find "$root/var/lib/pacman/local" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort > "$out/packages.txt"
 image=Zyrium-ztOS-arm64.erofs

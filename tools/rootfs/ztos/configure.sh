@@ -7,6 +7,8 @@ root=$1
 mountpoint -q "$root"
 [[ $(findmnt -nro SOURCE "$root") == /dev/loop*p2 ]]
 cd "$root"
+install -m755 "$3/settings/ztsettings" usr/local/bin/ztsettings
+install -m755 "$3/ztmetro" usr/local/bin/ztmetro
 cat etc/ztos/user.conf
 stat -c "%A %n" usr/local/bin/ztmetro
 test -f usr/local/bin/ztmetro
@@ -99,7 +101,11 @@ cat > "$units/ztoscoru.service.d/virtio.conf" <<'UNIT'
 ExecStartPre=/usr/bin/touch /run/ztoscsf-sensorhub.stopped
 UNIT
 echo zyrium > etc/hostname
-sed -i 's/^id=Lomirium Ethernet$/id=Zyrium Ethernet/' "$nm/system-connections/lomirium.nmconnection"
+sed -i -e 's/^id=Lomirium Ethernet$/id=Zyrium Ethernet/' \
+    -e '/^\[ipv4\]/a route-metric=50\nnever-default=false\ndhcp-timeout=30' \
+    -e '/^\[ipv6\]/,$s/^method=auto$/method=disabled/' "$nm/system-connections/lomirium.nmconnection"
+# SLiRP offers DHCPv4. Discard any disabled-network flag from the upstream VM.
+rm -f var/lib/NetworkManager/NetworkManager.state
 for config in {etc/skel,home/zerone}/.config/ztmetro/config; do
     test -f "$config"
     sed -i -E '/^(accent|theme|frost|start_wallpaper|lock_wallpaper) *=/d' "$config"
