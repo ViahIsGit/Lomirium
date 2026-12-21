@@ -28,21 +28,23 @@ from typing import Any
 VSOCK_PORT = 5600
 UNIX_SOCKET_PATH = "/run/toucharium-agent.sock"
 MAX_REQUEST_BYTES = 8 * 1024 * 1024  # 8 MiB per request
-ALLOWED_HOME_ROOT = pathlib.Path("/home/phablet").resolve()
+ZTOS = os.getenv("LOMIRIUM_GUEST") == "ztos"
+GUEST_USER = "zerone" if ZTOS else "phablet"
+ALLOWED_HOME_ROOT = pathlib.Path("/home") / GUEST_USER
 ALLOWED_SUBDIRS = ("Downloads", "Documents", "Pictures", "Music", "Videos")
 
 
-def _safe_phablet_path(rel_path: str) -> pathlib.Path:
-    if not rel_path or rel_path.startswith("/") or "\x00" in rel_path:
-        raise ValueError("path must be relative inside /home/phablet")
+def _safe_guest_path(rel_path: str) -> pathlib.Path:
+    if not rel_path or "\x00" in rel_path:
+        raise ValueError("missing or invalid guest path")
     candidate = (ALLOWED_HOME_ROOT / rel_path).resolve()
     if candidate != ALLOWED_HOME_ROOT and ALLOWED_HOME_ROOT not in candidate.parents:
-        raise ValueError("path escapes /home/phablet")
+        raise ValueError("path escapes guest home")
     return candidate
 
 
-def _phablet_env() -> dict[str, str]:
-    pw = pwd.getpwnam("phablet")
+def _guest_env() -> dict[str, str]:
+    pw = pwd.getpwnam(GUEST_USER)
     runtime_dir = f"/run/user/{pw.pw_uid}"
     env = {
         "HOME": pw.pw_dir,
@@ -59,20 +61,16 @@ def _phablet_env() -> dict[str, str]:
     return env
 
 
-def _run_as_phablet(cmd: list[str], input_bytes: bytes | None = None, timeout: float = 5.0) -> subprocess.CompletedProcess[bytes]:
-    pw = pwd.getpwnam("phablet")
-
-    def demote() -> None:
-        os.setgid(pw.pw_gid)
-        os.setuid(pw.pw_uid)
+def _run_as_guest(cmd: list[str], input_bytes: bytes | None = None, timeout: float = 5.0) -> subprocess.CompletedProcess[bytes]:
+    pw = pwd.getpwnam(GUEST_USER)
 
     return subprocess.run(
         cmd,
         input=input_bytes,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        env=_phablet_env(),
-        preexec_fn=demote,
+        env={**_guest_env(), "LOMIRIUM_GUEST": "ztos" if ZTOS else "ubuntu"},
+        user=pw.pw_uid, group=pw.pw_gid, extra_groups=[],
         timeout=timeout,
         check=False,
     )
@@ -167,12 +165,13 @@ def _handle_ping() -> dict[str, Any]:
         "ok": True,
         "pong": True,
         "agent": "toucharium-agent",
-        "version": "0.1.2-alpha",
+        "version": "0.2.0-alpha",
         "codename": "Horizon",
-        "os": os_release.get("PRETTY_NAME", "Ubuntu Touch 24.04-2.x"),
+        "os": os_release.get("PRETTY_NAME", "ztOS" if ZTOS else "Ubuntu Touch 24.04-2.x"),
         "kernel": platform.release(),
         "arch": platform.machine(),
         "uptime_s": round(uptime_s, 1),
+        "ztmetro_active": _process_running("^/usr/local/bin/ztmetro$") if ZTOS else False,
         "lomiri_active": _process_running("lomiri"),
         "mir_active": _process_running("lomiri-system-compositor|miral|mir_"),
     }
@@ -191,6 +190,10 @@ def _handle_diagnostics() -> dict[str, Any]:
         "lightdm.service",
         "toucharium-agent.service",
     ]
+    if ZTOS:
+        units = ["greetd.service", "ztos-iald.service", "toucharium-device-init.service",
+                 "NetworkManager.service", "systemd-logind.service", "dbus.service",
+                 "systemd-udevd.service", "toucharium-agent.service"]
     unit_states = {u: _systemctl_state(u) for u in units}
     renderer = _read_text("/run/toucharium-renderer") or "unknown"
     return {
@@ -219,7 +222,7 @@ def _handle_diagnostics() -> dict[str, Any]:
 def _handle_clipboard_get() -> dict[str, Any]:
     if not shutil.which("wl-paste"):
         return {"ok": False, "error": "wl-paste not installed"}
-    res = _run_as_phablet(["wl-paste", "--no-newline", "--type", "text/plain"])
+    res = _run_as_guest(["wl-paste", "--no-newline", "--type", "text/plain"])
     if res.returncode != 0:
         return {"ok": False, "error": res.stderr.decode("utf-8", errors="replace").strip() or "clipboard empty"}
     return {"ok": True, "text": res.stdout.decode("utf-8", errors="replace")}
@@ -231,7 +234,7 @@ def _handle_clipboard_set(req: dict[str, Any]) -> dict[str, Any]:
         return {"ok": False, "error": "text field must be a string"}
     if not shutil.which("wl-copy"):
         return {"ok": False, "error": "wl-copy not installed"}
-    res = _run_as_phablet(["wl-copy", "--type", "text/plain"], input_bytes=text.encode("utf-8"))
+    res = _run_as_guest(["wl-copy", "--type", "text/plain"], input_bytes=text.encode("utf-8"))
     if res.returncode != 0:
         return {"ok": False, "error": res.stderr.decode("utf-8", errors="replace").strip() or "wl-copy failed"}
     return {"ok": True}
@@ -239,7 +242,7 @@ def _handle_clipboard_set(req: dict[str, Any]) -> dict[str, Any]:
 
 def _handle_list_files(req: dict[str, Any]) -> dict[str, Any]:
     rel = req.get("path", "Downloads")
-    target = _safe_phablet_path(rel)
+    target = _safe_guest_path(rel)
     if not target.exists():
         return {"ok": True, "path": rel, "entries": []}
     if not target.is_dir():
@@ -247,9 +250,11 @@ def _handle_list_files(req: dict[str, Any]) -> dict[str, Any]:
     entries = []
     for child in sorted(target.iterdir(), key=lambda p: p.name.lower()):
         try:
+            if child.is_symlink():
+                continue
             st = child.stat()
             entries.append({
-                "name": child.name,
+                "name": child.name, "path": str(child),
                 "is_dir": child.is_dir(),
                 "size": st.st_size,
                 "mtime": int(st.st_mtime),
@@ -261,30 +266,28 @@ def _handle_list_files(req: dict[str, Any]) -> dict[str, Any]:
 
 def _handle_read_file(req: dict[str, Any]) -> dict[str, Any]:
     rel = str(req.get("path", ""))
-    target = _safe_phablet_path(rel)
+    target = _safe_guest_path(rel)
     if not target.is_file():
         return {"ok": False, "error": "file not found"}
-    data = target.read_bytes()
+    with target.open("rb") as stream:
+        data = stream.read(4 * 1024 * 1024 + 1)
     if len(data) > 4 * 1024 * 1024:
         return {"ok": False, "error": "file exceeds 4 MiB transfer limit"}
-    return {"ok": True, "path": rel, "size": len(data), "data_base64": base64.b64encode(data).decode("ascii")}
+    return {"ok": True, "path": rel, "size": len(data), ("content_base64" if ZTOS else "data_base64"): base64.b64encode(data).decode("ascii")}
 
 
 def _handle_write_file(req: dict[str, Any]) -> dict[str, Any]:
     rel = str(req.get("path", ""))
-    payload = req.get("data_base64")
+    payload = req.get("content_base64", req.get("data_base64"))
     if not isinstance(payload, str):
         return {"ok": False, "error": "data_base64 required"}
-    target = _safe_phablet_path(rel)
+    target = _safe_guest_path(rel)
     raw = base64.b64decode(payload.encode("ascii"), validate=True)
+    if len(raw) > 4 * 1024 * 1024:
+        raise ValueError("file exceeds 4 MiB transfer limit")
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(raw)
-    try:
-        pw = pwd.getpwnam("phablet")
-        os.chown(target, pw.pw_uid, pw.pw_gid)
-    except (KeyError, OSError):
-        pass
-    return {"ok": True, "path": rel, "size": len(raw)}
+    return {"ok": True, "path": rel, "size": len(raw), "bytes_written": len(raw)}
 
 
 def _handle_power(action: str) -> dict[str, Any]:
@@ -316,21 +319,25 @@ def _dispatch(req: dict[str, Any]) -> dict[str, Any]:
                 finally:
                     if proc.poll() is None:
                         proc.kill()
-        for name in ("lightdm.log", "seat0-greeter.log", "unity-system-compositor.log",
-                     "seat0-session.log", ".xsession-errors"):
-            path = "/home/phablet/" + name if name.startswith(".") else "/var/log/lightdm/" + name
+        files = (".local/state/ztmetro.log",) if ZTOS else ("lightdm.log", "seat0-greeter.log", "unity-system-compositor.log",
+                     "seat0-session.log", ".xsession-errors")
+        for name in files:
+            path = str(ALLOWED_HOME_ROOT / name) if name.startswith(".") else "/var/log/lightdm/" + name
             sections.append(path + " (may include earlier sessions)")
             command = ["tail", "-c", "400000", "--", path]
             if name.startswith("."):
-                result = _run_as_phablet(command)
+                result = _run_as_guest(command)
             else:
                 result = subprocess.run(command, capture_output=True, timeout=5)
             sections.append((result.stdout + result.stderr).decode(errors="replace"))
         return {"ok": True, "text": "\n".join(sections)}
     if op == "recover":
         action = req.get("text")
+        if action == "session" and ZTOS:
+            # ztMETRO is both the Wayland compositor and the shell.
+            action = "display"
         if action == "session":
-            result = _run_as_phablet(["systemctl", "--user", "--no-block", "restart",
+            result = _run_as_guest(["systemctl", "--user", "--no-block", "restart",
                                       "lomiri-full-greeter.service"])
             return {"ok": result.returncode == 0, "error": result.stderr.decode(errors="replace")}
         if action in ("software", "automatic"):
@@ -340,7 +347,7 @@ def _dispatch(req: dict[str, Any]) -> dict[str, Any]:
                            check=True, timeout=34)
         elif action != "display":
             return {"ok": False, "error": "unknown recovery action"}
-        subprocess.run(["systemctl", "--no-block", "restart", "lightdm.service"], check=True, timeout=10)
+        subprocess.run(["systemctl", "--no-block", "restart", "greetd.service" if ZTOS else "lightdm.service"], check=True, timeout=10)
         return {"ok": True}
     if op == "ping":
         return _handle_ping()
@@ -350,12 +357,13 @@ def _dispatch(req: dict[str, Any]) -> dict[str, Any]:
         return _handle_clipboard_get()
     if op == "clipboard_set":
         return _handle_clipboard_set(req)
-    if op == "list_files":
-        return _handle_list_files(req)
-    if op == "read_file":
-        return _handle_read_file(req)
-    if op == "write_file":
-        return _handle_write_file(req)
+    if op in FILE_OPS:
+        # File access runs with the session UID even if a path changes mid-request.
+        result = _run_as_guest([sys.executable, "-I", __file__, "--file", op],
+                               json.dumps(req).encode(), timeout=12)
+        if result.returncode:
+            return {"ok": False, "error": "guest file operation failed"}
+        return json.loads(result.stdout)
     if op in ("poweroff", "reboot"):
         return _handle_power(op)
     return {"ok": False, "error": f"unknown op: {op}"}
@@ -456,5 +464,16 @@ def main() -> int:
     return 0
 
 
+FILE_OPS = {"list_files": _handle_list_files, "read_file": _handle_read_file,
+            "write_file": _handle_write_file}
+
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--file":
+        if os.getuid() != pwd.getpwnam(GUEST_USER).pw_uid:
+            raise SystemExit(1)
+        try:
+            print(json.dumps(FILE_OPS[sys.argv[2]](json.load(sys.stdin))))
+        except (OSError, ValueError) as exc:
+            print(json.dumps({"ok": False, "error": str(exc)}))
+        raise SystemExit(0)
     raise SystemExit(main())

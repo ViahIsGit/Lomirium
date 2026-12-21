@@ -1,149 +1,54 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-name: Build & Publish ARM64 Ubuntu Touch RootFS (EROFS)
+name: Build ztOS ARM64 for Lomirium
 
 on:
   push:
-    branches: [main, "toucharium/**"]
+    branches: [main]
     paths:
-      - "tools/rootfs/toucharium/**"
+      - "tools/rootfs/ztos/**"
+      - "tools/rootfs/toucharium/overlay/**"
+      - "tools/rootfs/toucharium/gpu-compat/probe_virgl.c"
       - ".github/workflows/build-rootfs.yml"
   workflow_dispatch:
     inputs:
-      install_clicks:
-        description: "Preinstall official Ubuntu Touch OpenStore Click apps (0 or 1)"
-        default: "0"
-        required: false
       release_tag:
-        description: "GitHub Release tag to attach RootFS assets"
-        default: "v0.1.3-alpha"
-        required: false
+        description: "Draft release tag"
+        default: "v0.2.0-alpha"
 
 permissions:
   contents: write
 
 jobs:
-  build-and-publish-rootfs:
-    name: Build Native ARM64 Ubuntu Touch RootFS & Attach to Release
+  image:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
+    env:
+      RELEASE_TAG: ${{ inputs.release_tag || 'v0.2.0-alpha' }}
     steps:
-      - name: Checkout Lomirium
-        uses: actions/checkout@v4
-
-      - name: Validate iOS project C-ABI symbols and run boot and resolver tests
-        run: |
-          python3 tools/rootfs/toucharium/validate-ios-project.py
-          python3 -m unittest -v tests/tooling/rootfs/test_toucharium_keyboard.py tests/tooling/rootfs/test_boot_ramdisk_persist.py tests/tooling/rootfs/test_lomirium_resolver.py
-
-      - name: Install native ARM64 RootFS build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            gcc libc6-dev pkg-config libdrm-dev libgbm-dev libegl-dev libgles-dev \
-            erofs-utils zstd e2fsprogs cpio rsync curl ca-certificates \
-            python3 jq libglib2.0-bin dconf-cli openssl
-
-      - name: Build ARM64 Ubuntu Touch 24.04-2.x mainline rootfs (native ARM64)
-        env:
-          INSTALL_CLICKS: ${{ inputs.install_clicks || '0' }}
-        run: |
-          mkdir -p .build/toucharium-rootfs
-          sudo -E bash tools/rootfs/toucharium/build-rootfs.sh
-
-      - name: Verify EROFS & TAR.ZST integrity
-        run: |
-          ls -lh .build/toucharium-rootfs/Lomirium-RootFS-arm64.erofs .build/toucharium-rootfs/Lomirium-RootFS-arm64.tar.zst
-          cat .build/toucharium-rootfs/SHA256SUMS.rootfs
-          fsck.erofs .build/toucharium-rootfs/Lomirium-RootFS-arm64.erofs
-
-      - name: Generate manifest for this image
-        env:
-          RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.3-alpha' }}
-        run: |
-          python3 - <<'PY'
-          import copy, datetime, hashlib, json, os, pathlib
-          out_dir = pathlib.Path(".build/toucharium-rootfs")
-          erofs = out_dir / "Lomirium-RootFS-arm64.erofs"
-          tarzst = out_dir / "Lomirium-RootFS-arm64.tar.zst"
-          pkg_file = out_dir / "installed-packages.tsv"
-
-          def sha256(p: pathlib.Path) -> str:
-              h = hashlib.sha256()
-              with p.open("rb") as f:
-                  for chunk in iter(lambda: f.read(1024 * 1024), b""):
-                      h.update(chunk)
-              return h.hexdigest()
-
-          erofs_size = erofs.stat().st_size
-          erofs_sha = sha256(erofs)
-          tar_size = tarzst.stat().st_size
-          tar_sha = sha256(tarzst)
-          pkg_count = len([l for l in pkg_file.read_text().splitlines() if l.strip()]) if pkg_file.is_file() else 1108
-          now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-
-          mpath = pathlib.Path("manifests/rootfs-manifest.json")
-          data = json.loads(mpath.read_text(encoding="utf-8"))
-          data["generatedAt"] = now
-          rel = copy.deepcopy(data["releases"][0])
-          version = os.environ["RELEASE_TAG"].removeprefix("v")
-          old = rel["lomiriumVersion"]
-          base_url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{os.environ['RELEASE_TAG']}"
-          rel["id"] = rel["id"].replace(old, version)
-          rel["erofsURL"] = f"{base_url}/{erofs.name}"
-          rel["lomiriumVersion"] = version
-          rel["displayName"] = f"Lomirium OS {version.replace('-alpha', ' Alpha')} — Horizon Hotfix"
-          rel["notes"] = "ARM64 Ubuntu Touch 24.04-2.x with Lomiri, VirGL probing, llvmpipe fallback, DHCP DNS, native Wayland apps and Horizon branding."
-          if "tarZst" in rel:
-              rel["tarZst"]["url"] = f"{base_url}/{tarzst.name}"
-          rel["sizeBytes"] = erofs_size
-          rel["sha256"] = erofs_sha
-          rel["packageCount"] = pkg_count
-          if "tarZst" in rel:
-              rel["tarZst"]["sizeBytes"] = tar_size
-              rel["tarZst"]["sha256"] = tar_sha
-          data["releases"] = [rel] + [r for r in data["releases"] if r["id"] != rel["id"]]
-          (out_dir / mpath.name).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-
-          print(f"Synced manifest: EROFS={erofs_size} ({erofs_sha}), TAR.ZST={tar_size} ({tar_sha}), pkgs={pkg_count}")
-          PY
-
-      - name: Upload system image and archive
-        uses: actions/upload-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: lomirium-rootfs-arm64
-          path: |
-            .build/toucharium-rootfs/Lomirium-RootFS-arm64.erofs
-            .build/toucharium-rootfs/Lomirium-RootFS-arm64.tar.zst
-            .build/toucharium-rootfs/SHA256SUMS.rootfs
-            .build/toucharium-rootfs/rootfs-manifest.json
-          compression-level: 0
-          retention-days: 7
-
-      - name: Attach RootFS EROFS, TAR.ZST, and SHA256SUMS.rootfs to GitHub Release
+          persist-credentials: false
+      - name: Install native EROFS, GPT and Mesa build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libdrm-dev libgbm-dev libegl-dev libgles-dev \
+            libtool autoconf automake liblz4-dev liblzma-dev uuid-dev libzstd-dev \
+            libselinux1-dev zlib1g-dev zstd e2fsprogs fdisk
+      - name: Verify ztOS and convert the VM to a checked EROFS and archive
+        run: tools/rootfs/ztos/build.sh
+      - name: Attach verified files to the matching draft
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag || 'v0.1.3-alpha' }}
         run: |
-          target="$(gh release view "$RELEASE_TAG" --json isDraft,targetCommitish \
-            --jq 'select(.isDraft).targetCommitish' 2>/dev/null || true)"
-          if [ "$target" != "$GITHUB_SHA" ]; then
-            echo "No draft release targets $GITHUB_SHA. The image is in the run artifacts."
-            exit 0
+          target="$(gh release view "$RELEASE_TAG" --json isDraft,targetCommitish --jq 'select(.isDraft).targetCommitish' 2>/dev/null || true)"
+          if [ "$target" = "$GITHUB_SHA" ]; then
+            gh release upload "$RELEASE_TAG" .build/ztos/* --clobber
           fi
-          gh release upload "$RELEASE_TAG" \
-            .build/toucharium-rootfs/Lomirium-RootFS-arm64.erofs \
-            .build/toucharium-rootfs/Lomirium-RootFS-arm64.tar.zst \
-            .build/toucharium-rootfs/SHA256SUMS.rootfs \
-            .build/toucharium-rootfs/rootfs-manifest.json \
-            --clobber
-
-      - name: Upload RootFS verification checksums artifact
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: lomirium-rootfs-checksums
-          path: |
-            .build/toucharium-rootfs/SHA256SUMS.rootfs
-            .build/toucharium-rootfs/installed-packages.tsv
-            .build/toucharium-rootfs/rootfs-manifest.json
-          retention-days: 30
+          name: lomirium-ztos-arm64
+          path: .build/ztos/
+          compression-level: 0
+          retention-days: 5
