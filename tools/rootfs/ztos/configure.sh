@@ -32,7 +32,7 @@ install -m644 "$shared/$units/toucharium-agent.service" "$units/"
 mkdir -p "$units"/{greetd.service.d,toucharium-agent.service.d,multi-user.target.wants,graphical.target.wants}
 cat > "$units/toucharium-device-init.service" <<'UNIT'
 [Unit]
-Description=Probe the Lomirium VirtIO GPU for ztMETRO
+Description=Probe the Zyrium VirtIO GPU for ztMETRO
 After=systemd-udev-trigger.service
 
 [Service]
@@ -62,9 +62,27 @@ install -Dm600 "$shared/$nm/system-connections/lomirium.nmconnection" "$nm/syste
 install -Dm644 "$shared/$nm/conf.d/90-lomirium-dns.conf" "$nm/conf.d/90-lomirium-dns.conf"
 ln -sfn /run/NetworkManager/resolv.conf etc/resolv.conf
 sed -i 's/^hosts:.*/hosts: files dns myhostname/' etc/nsswitch.conf
+# The ztMETRO parser accepts 24-bit RGB. Disable the expensive frosted
+# bars by default. The guest can change these choices in Settings.
+install -Dm644 "$here/../../../Branding/Zyrium-Horizon.png" usr/local/share/backgrounds/ztos/Zyrium.png
+install -Dm644 "$here/../../../Branding/Zyrium-Icon.png" usr/share/pixmaps/zyrium.png
+echo zyrium > etc/hostname
+sed -i 's/^id=Lomirium Ethernet$/id=Zyrium Ethernet/' "$nm/system-connections/lomirium.nmconnection"
 for config in {etc/skel,home/zerone}/.config/ztmetro/config; do
-    if [[ -f $config ]]; then sed -i 's/^accent *= *cobalt$/accent = violet/' "$config"; fi
+    test -f "$config"
+    sed -i -E '/^(accent|theme|frost|start_wallpaper|lock_wallpaper) *=/d' "$config"
+    cat >> "$config" <<'THEME'
+
+accent = 8B5CF6
+theme = dark
+frost = off
+start_wallpaper = /usr/local/share/backgrounds/ztos/Zyrium.png
+lock_wallpaper = /usr/local/share/backgrounds/ztos/Zyrium.png
+THEME
 done
+# Allow the explicit local recovery console to run when root is locked.
+mkdir -p "$units/rescue.service.d"
+printf '[Service]\nEnvironment=SYSTEMD_SULOGIN_FORCE=1\n' > "$units/rescue.service.d/local-console.conf"
 for path in usr/lib/systemd/system/{NetworkManager,greetd}.service usr/bin/{python3,wl-copy,wl-paste} usr/local/bin/ztmetro-session; do
     ls -l "$path"
 done

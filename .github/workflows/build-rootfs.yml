@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-name: Build ztOS ARM64 for Lomirium
+name: Build ztOS ARM64 for Zyrium
 
 on:
   push:
     branches: [main]
     paths:
       - "tools/rootfs/ztos/**"
+      - "Branding/Zyrium-*.png"
       - "tools/rootfs/toucharium/overlay/**"
       - "tools/rootfs/toucharium/gpu-compat/probe_virgl.c"
       - ".github/workflows/build-rootfs.yml"
@@ -48,7 +49,7 @@ jobs:
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: lomirium-ztos-arm64
+          name: zyrium-ztos-arm64
           path: .build/ztos/
           compression-level: 0
           retention-days: 5

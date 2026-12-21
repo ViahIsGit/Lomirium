@@ -30,7 +30,6 @@ gcc -O2 -Wall -Wextra -Werror -std=c11 "$common/gpu-compat/probe_virgl.c" \
 curl -fLsS --retry 3 -o vm.zst \
     https://github.com/Zerone-Laboratories/ztOS/releases/download/v0.2.3-BETA-1.3/ztos-qemu.img.zst
 echo 'c9a8adfb6c088f602106101664683f62a069c7edaadd8c6d901aeca15fcf82a6  vm.zst' | sha256sum -c
-set -x
 zstd -dq --sparse --rm vm.zst -o vm.img
 loop=$(sudo losetup --find --show --partscan vm.img)
 sudo udevadm settle
@@ -38,15 +37,15 @@ sudo lsblk -o NAME,PARTLABEL,FSTYPE,SIZE "$loop"
 partition="$loop"p2
 [[ $(sudo blkid -s PARTLABEL -o value "$partition") == ztos-root ]]
 sudo mount -t ext4 -o nodev,nosuid,noexec "$partition" "$root"
-sudo bash -x "$here/configure.sh" "$root" "$work/probe"
+sudo bash "$here/configure.sh" "$root" "$work/probe"
 sudo du -sh "$root"
 sudo find "$root/var/lib/pacman/local" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort > "$out/packages.txt"
-image=Lomirium-ztOS-arm64.erofs
-sudo ./erofs-utils/mkfs/mkfs.erofs -q -L LOMIRIUM_ZTOS -zzstd,12 -C65536 -b4096 "$out/$image" "$root"
+image=Zyrium-ztOS-arm64.erofs
+sudo ./erofs-utils/mkfs/mkfs.erofs --quiet -L ZYRIUM_ZTOS -zzstd,level=12 -C65536 -b4096 "$out/$image" "$root"
 sudo chown "$(id -u):$(id -g)" "$out/$image"
 ls -lh "$out/$image"
 ./erofs-utils/fsck/fsck.erofs --extract "$out/$image"
-sudo tar --numeric-owner --acls --xattrs -C "$root" -cf - . | zstd -q -T3 -10 -o "$out/Lomirium-ztOS-arm64.tar.zst"
+sudo tar --numeric-owner --acls --xattrs -C "$root" -cf - . | zstd -q -T3 -10 -o "$out/Zyrium-ztOS-arm64.tar.zst"
 cd "$out"
 sha256sum *.erofs *.tar.zst | tee SHA256SUMS.rootfs
 python3 "$here/manifest.py"
