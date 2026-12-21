@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Offline protocol and session tests for the Zyrium ztOS guest."""
+import json
 import os
 from pathlib import Path
 import runpy
 import subprocess
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -58,3 +60,38 @@ class ZtOSGuestTest(unittest.TestCase):
                 output = subprocess.check_output(["sh", "-c", script + '\necho "$WLR_RENDERER:${GALLIUM_DRIVER:-native}"'],
                                                  env=dict(os.environ, GALLIUM_DRIVER="llvmpipe"), text=True)
                 self.assertEqual(output.strip(), "gles2:" + expected)
+
+
+class ZyriumDistributionTest(unittest.TestCase):
+    def test_vector_mark_matches_icon_and_app(self):
+        source = (ROOT / "Branding/Zyrium-Mark.svg").read_bytes()
+        svg = ET.fromstring(source)
+        self.assertTrue(svg.findall(".//{*}path"))
+        self.assertFalse(svg.findall(".//{*}image"))
+        self.assertNotIn(b"data:image", source)
+        assets = ROOT / "Lomirium/Lomirium/Assets"
+        icon = assets / "Horizon.icon"
+        layer = json.loads((icon / "icon.json").read_text())["groups"][0]["layers"][0]
+        for path in (icon / "Assets" / layer["image-name"],
+                     assets / "Assets.xcassets/ZyriumMark.imageset/Zyrium-Mark.svg",
+                     ROOT / "tools/rootfs/toucharium/branding/launcher-logo.svg"):
+            self.assertEqual(path.read_bytes(), source, str(path))
+
+    def test_release_feeds_agree(self):
+        for filename, directory in (("ztos-manifest.json", "manifests"),
+                                    ("lomirium-source.json", "sideload")):
+            self.assertEqual((ROOT / directory / filename).read_bytes(),
+                             (ROOT / "Distribution" / filename).read_bytes())
+        guest = json.loads((ROOT / "manifests/ztos-manifest.json").read_text())["releases"][0]
+        app = json.loads((ROOT / "sideload/lomirium-source.json").read_text())["apps"][0]
+        self.assertEqual(app["bundleIdentifier"], "space.dksocial.lomirium")
+        self.assertEqual(guest["architecture"], "arm64")
+        self.assertEqual(guest["format"], "erofs")
+        for url in (guest["erofsURL"], guest["tarZst"]["url"], app["versions"][0]["downloadURL"]):
+            self.assertIn(f"/releases/download/v{guest['lomiriumVersion']}/", url)
+        self.assertTrue(guest["erofsURL"].endswith("/" + guest["filename"]))
+        self.assertRegex(guest["sha256"], "^[0-9a-f]{64}$")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -28,6 +28,33 @@ Back up and export files before updating. Reinstalling 0.1.3 in the same signed 
 
 The [ARM64 image build](https://github.com/ViahIsGit/Lomirium/actions/runs/50776840781) verified the source digest, the AArch64 ELF, the ext4 partition identity and the compressed EROFS data. The package inventory contains 577 entries. The release contains both hashes in `SHA256SUMS.rootfs`.
 
-The QEMU tests used Linux 6.12.117 arm64, TCG, 3072 MiB, 540 × 960, VirtIO GPU, VirtIO input, user-mode networking and a test-only systemd unit. Initial tests on a candidate with the fixes supplied through the test ramdisk reached ztMETRO on Wayland, resolved example.com, fetched a local HTTP response, saved and recovered a user file across a restart, and shut down. A four-vCPU test used VirtIO MultiTouch to swipe the lock screen, tap Settings and return with the keyboard Escape key. The development overlay passed a read-only ext4 check after shutdown.
+The [Linux and macOS build](https://github.com/ViahIsGit/Lomirium/actions/runs/50832050622) passed the C interface, asset, boot ramdisk and Swift tests. We downloaded the IPA and checked the release SHA-256, ZIP integrity, ARM64 executable, Horizon icon declaration, embedded catalog and runtime frameworks. Build 6 has no provisioning profile. Sign it for the device before installing.
 
-QEMU does not exercise the iPhone runtime. Physical testing is required for the iOS interpreter and optional JIT, Metal / VirGL performance, backgrounding, touch and keyboard forwarding, battery usage and upgrades with the user's signing identity. The console and settings remain available for these tests.
+### ARM64 guest tests
+
+We downloaded the same EROFS attached to the release, checked SHA-256 `4db578b6df9d10c5372de5674321234726eb8bde482ba62048d89438b1d3fea1` and booted it read-only. QEMU used TCG, the ARM64 virt machine, Debian Linux 6.12.117, 3072 MiB, 540 × 960, VirtIO GPU, VirtIO MultiTouch, a virtual keyboard and user-mode networking. The test ramdisk loaded the kernel modules before running the [project init script](tools/rootfs/boot-ramdisk/init) byte for byte. It installed a temporary systemd test unit to exercise the guest agent through its Unix socket, print service and session logs, sync and power off. The graphical fixes came from the release EROFS.
+
+- On a new 1 GiB test disk the init script recognized the new-disk marker and created ext4. With two vCPUs and no 3D capability, ztMETRO reported OpenGL ES 3.2 on Mesa llvmpipe, six tiles on Wayland and a completed splash transition.
+- The QEMU monitor sent a single contact swipe from 47%, 85% to 47%, 10% of the display. A tap at 18%, 14% opened Settings. A keyboard Escape event returned to Start. The [framebuffer captures](TEST-REPORT.md) show the results.
+- The guest agent accepted a software recovery request. The ztMETRO PID changed from 456 to 916, the compositor reported six tiles again and a new lock screen appeared. The virtual machine stayed up.
+- DHCP supplied the guest address, gateway and DNS server. The resolver returned addresses for `example.com`. An HTTP request reached the QEMU host. The guest sees Ethernet, so Wi-Fi can read “off” in Settings while the network works. These checks cover DNS and local HTTP. Browser navigation and public HTTPS remain unverified.
+- The agent wrote and read a seven-byte file in the guest Documents directory and refused to read a path outside the home directory. After a normal poweroff we reused the disk with four vCPUs. The boot log reported `UML_BOOT_PERSIST_CHECK`, the file still contained `Horizon`, and offline `e2fsck -fn` completed all five passes without errors after both shutdowns.
+
+In a separate two-vCPU boot with VirtIO 3D enabled, both the EGL probe and ztMETRO selected `virgl (LLVMPIPE (LLVM 19.1.7, 256 bits))`. With OpenGL ES 3.2 the first frame appeared 43.159 s after kernel boot. ztMETRO reported six tiles and dismissed its splash. QEMU forwarded the 3D commands to software rendering on the Linux host. This verifies the VirGL path. It cannot quantify acceleration from the iPhone GPU.
+
+**Software fallback boots**
+
+| vCPUs | Disk | First ztMETRO frame since kernel boot | Result |
+|---|---|---|---|
+| 1 | New | 108.289 s | Splash removed. Two libseat pings to logind timed out. |
+| 2 | New | 58.390 s | Splash removed. Settings, Escape and software recovery passed. |
+| 4 | Reused | 81.314 s | Splash removed. Two libseat pings timed out. A timer interrupt took 14.9 ms. |
+| 6 | New | 111.586 s | Splash removed. A timer interrupt took 66.7 ms. |
+
+Each software test reached the Wayland session, reported zero failed systemd units at the check and logged a kernel poweroff. No RCU stall appeared during these runs. The libseat timeouts were nonfatal and the timer messages remain visible. The cause of the iPhone stalls is still open.
+
+See [selected boot logs and disk checks](docs/zyrium/qemu-arm64.txt) for the measured results. The host had two CPU cores available and some tests overlapped. These short boots do not measure sustained performance.
+
+### iPhone validation
+
+QEMU uses a different CPU engine and kernel. Physical testing is required for the iOS interpreter and optional JIT, Metal / VirGL performance, backgrounding, touch and keyboard forwarding, battery usage, iOS network changes, clean shutdown through the host and upgrades with the user's signing identity. The console and settings remain available for these tests.

@@ -15,6 +15,8 @@
 4. Comece com **2 vCPUs, 3072 MiB, gráficos automáticos e Interpreter**. A Ethernet virtual usa a conexão ativa do iPhone, inclusive dados móveis quando o iOS sair do Wi-Fi.
 5. O usuário local da imagem original é `zerone`, com senha inicial `toor`. Troque a senha com `passwd` no primeiro uso. O SSH vem desativado.
 
+[Capturas da interface e testes ARM64 no QEMU](TEST-REPORT.md) · [Trechos do log de boot](docs/zyrium/qemu-arm64.txt)
+
 ## Dados e recuperação
 
 O ztOS começa com um disco EXT4 separado. Seus dados do Ubuntu Touch continuam no contêiner antigo se o iOS o preservar. Os arquivos não migram automaticamente. Para voltar, reinstale o [Lomirium 0.1.3](https://github.com/ViahIsGit/Lomirium/releases/tag/v0.1.3-alpha) por cima com a mesma identidade de assinatura. O Bundle ID continua sendo `space.dksocial.lomirium`.

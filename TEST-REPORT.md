@@ -1,4 +1,16 @@
-> **Zyrium 0.2.0** uses [ztOS and ztMETRO](ZTOS.md). The following material records earlier Ubuntu Touch builds.
+# Zyrium 0.2.0 Alpha · Horizon
+
+The [technical report](ZTOS.md) describes the ztOS 0.2.3-BETA-1.3 test setup, the device checks still required and the [ARM64 logs](docs/zyrium/qemu-arm64.txt). Both the [guest build](https://github.com/ViahIsGit/Lomirium/actions/runs/50776840781) and the [iOS build](https://github.com/ViahIsGit/Lomirium/actions/runs/50832050622) passed. The four local Python suites ran 19 tests for distribution metadata, SVG consistency, guest integration, keyboard, persistence and resolver handling. The resolver suite covers the legacy Ubuntu configuration. The ztOS DNS check ran inside the booted VM.
+
+## QEMU framebuffer captures
+
+These are direct captures of the release EROFS with 2 vCPUs, VirtIO input and Mesa llvmpipe. Select a capture to inspect the full 540 × 960 frame.
+
+| Lock | After swipe | Settings | After Escape | After recovery |
+|---|---|---|---|---|
+| [![Lock screen](docs/zyrium/lock.png)](docs/zyrium/lock.png) | [![ztMETRO Start](docs/zyrium/home.png)](docs/zyrium/home.png) | [![Settings](docs/zyrium/settings.png)](docs/zyrium/settings.png) | [![Start after Escape](docs/zyrium/escape.png)](docs/zyrium/escape.png) | [![Lock after restarting ztMETRO](docs/zyrium/recovery.png)](docs/zyrium/recovery.png) |
+
+## Earlier Ubuntu Touch builds
 
 # Lomirium 0.1.2 Alpha — Horizon
 

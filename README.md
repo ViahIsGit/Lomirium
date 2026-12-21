@@ -17,6 +17,8 @@
 
 ztOS uses its own ext4 data disk. The old Ubuntu Touch overlay, settings, backups and download state remain separate. Personal files are not copied automatically. To return to the earlier system, reinstall [Lomirium 0.1.3](https://github.com/ViahIsGit/Lomirium/releases/tag/v0.1.3-alpha) over the app using the same identity and container.
 
+[QEMU screenshots and ARM64 boot tests](TEST-REPORT.md) · [Serial log excerpts](docs/zyrium/qemu-arm64.txt)
+
 ## Runtime and recovery
 
 Automatic graphics checks VirtIO 3D, EGL and a real buffer swap before selecting VirGL. The fallback is Mesa llvmpipe. **Developer Tools → Recovery** restarts ztMETRO through greetd or changes rendering until reboot. Save open work first. Use the console to inspect the current boot and export diagnostics.

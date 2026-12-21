@@ -1,23 +1,32 @@
 {
-  "name": "Lomirium by DKLabs",
-  "subtitle": "Ubuntu Touch on iOS. Free and open source.",
-  "description": "Official distribution feed for Lomirium OS by DKLabs, running ARM64 Ubuntu Touch with Mir and Lomiri on the Kernarium runtime.",
+  "name": "Zyrium by DKLabs",
+  "subtitle": "ztOS on iPhone.",
+  "description": "Zyrium runs ARM64 ztOS locally with ztMETRO, Wayland, virtual Ethernet and optional JIT. Formerly Lomirium.",
   "identifier": "space.dksocial.lomirium.source",
   "sourceURL": "https://raw.githubusercontent.com/ViahIsGit/Lomirium/main/sideload/lomirium-source.json",
   "website": "https://github.com/ViahIsGit/Lomirium",
   "tintColor": "#8B5CF6",
-  "iconURL": "https://raw.githubusercontent.com/ViahIsGit/Lomirium/main/sideload/lomirium.png",
+  "iconURL": "https://raw.githubusercontent.com/ViahIsGit/Lomirium/main/Branding/Zyrium-Mark.svg",
   "apps": [
     {
-      "name": "Lomirium",
+      "name": "Zyrium",
       "bundleIdentifier": "space.dksocial.lomirium",
       "developerName": "DKLabs",
-      "subtitle": "Ubuntu Touch on iOS. Free and open source.",
-      "localizedDescription": "Lomirium runs ARM64 Ubuntu Touch locally with Mir, Lomiri and optional JIT. The interpreter is available by default.",
-      "iconURL": "https://raw.githubusercontent.com/ViahIsGit/Lomirium/main/sideload/lomirium.png",
+      "subtitle": "ztOS on iPhone.",
+      "localizedDescription": "Zyrium runs ARM64 ztOS locally with ztMETRO, Wayland, virtual Ethernet and optional JIT. Formerly Lomirium.",
+      "iconURL": "https://raw.githubusercontent.com/ViahIsGit/Lomirium/main/Branding/Zyrium-Mark.svg",
       "tintColor": "#8B5CF6",
       "category": "utilities",
       "versions": [
+        {
+          "version": "0.2.0",
+          "buildVersion": "6",
+          "date": "2026-12-21",
+          "localizedDescription": "New ztOS desktop, Zyrium SVG, and a separate user disk. Back up before updating. Ubuntu files stay in the original container.",
+          "downloadURL": "https://github.com/ViahIsGit/Lomirium/releases/download/v0.2.0-alpha/Zyrium-0.2.0-alpha.ipa",
+          "size": 31871080,
+          "minOSVersion": "26.0"
+        },
         {
           "version": "0.1.3",
           "buildVersion": "5",
@@ -32,7 +41,7 @@
           "buildVersion": "4",
           "date": "2026-12-16",
           "localizedDescription": "Horizon Hotfix build 4 adds DHCP DNS, native Wayland launchers for Morph and Settings, and four preinstalled ARM64 apps.",
-          "downloadURL": "https://github.com/ViahIsGit/Lomirium/releases/download/untagged-e621f52f3dcd29c2b9a4/Lomirium-0.1.2-alpha.ipa",
+          "downloadURL": "https://github.com/ViahIsGit/Lomirium/releases/download/v0.1.2-alpha/Lomirium-0.1.2-alpha.ipa",
           "size": 29867111,
           "minOSVersion": "26.0"
         },
@@ -68,6 +77,15 @@
     }
   ],
   "news": [
+    {
+      "title": "Zyrium 0.2.0 Alpha",
+      "identifier": "zyrium-0.2.0-alpha",
+      "caption": "New ztOS desktop, Zyrium SVG, and a separate user disk. Back up before updating. Ubuntu files stay in the original container.",
+      "date": "2026-12-21",
+      "tintColor": "#8B5CF6",
+      "appID": "space.dksocial.lomirium",
+      "url": "https://github.com/ViahIsGit/Lomirium/releases/tag/v0.2.0-alpha"
+    },
     {
       "title": "Lomirium 0.1.3 Alpha — Keyboard",
       "identifier": "lomirium-0.1.3-alpha-keyboard",

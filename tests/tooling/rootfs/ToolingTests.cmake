@@ -89,3 +89,10 @@ uml_add_tooling_test(
         ${PROJECT_SOURCE_DIR}/tests/tooling/rootfs/test_toucharium_keyboard.py
     LABELS rootfs;input
     TIMEOUT 60)
+
+uml_add_tooling_test(
+    NAME rootfs-ztos-guest
+    COMMAND ${Python3_EXECUTABLE} -B
+        ${PROJECT_SOURCE_DIR}/tests/tooling/rootfs/test_ztos_guest.py
+    LABELS rootfs;boot
+    TIMEOUT 30)
