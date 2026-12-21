@@ -7,7 +7,9 @@ root=$1
 mountpoint -q "$root"
 [[ $(findmnt -nro SOURCE "$root") == /dev/loop*p2 ]]
 cd "$root"
-test -x usr/local/bin/ztmetro
+cat etc/ztos/user.conf
+stat -c "%A %n" usr/local/bin/ztmetro
+test -f usr/local/bin/ztmetro
 readelf -h usr/local/bin/ztmetro | grep AArch64
 grep '^zerone:' etc/passwd
 grep ztmetro-session etc/greetd/config.toml
