@@ -65,7 +65,7 @@ sed -i 's/^hosts:.*/hosts: files dns myhostname/' etc/nsswitch.conf
 # The ztMETRO parser accepts 24-bit RGB. Disable the expensive frosted
 # bars by default. The guest can change these choices in Settings.
 install -Dm644 "$here/../../../Branding/Zyrium-Horizon.png" usr/local/share/backgrounds/ztos/Zyrium.png
-install -Dm644 "$here/../../../Branding/Zyrium-Icon.png" usr/share/pixmaps/zyrium.png
+install -Dm644 "$here/../../../Branding/Zyrium-Mark.svg" usr/share/icons/hicolor/scalable/apps/zyrium.svg
 echo zyrium > etc/hostname
 sed -i 's/^id=Lomirium Ethernet$/id=Zyrium Ethernet/' "$nm/system-connections/lomirium.nmconnection"
 for config in {etc/skel,home/zerone}/.config/ztmetro/config; do

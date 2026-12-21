@@ -21,7 +21,7 @@ release = dict(
     id=f"ztos-arm64-{version}", displayName="ztOS • ztMETRO",
     version="0.2.3-BETA-1.3", channel="Beta", base="Arch Linux ARM",
     lomiriumVersion=version, codename="Horizon", architecture="arm64", format="erofs",
-    compression="zstd,12", classification="ztos-arm64", minimumStorageGB=8,
+    compression="zstd,9", classification="ztos-arm64", minimumStorageGB=8,
     packageCount=len(Path("packages.txt").read_text().splitlines()), tarZst=assets[".zst"],
     notes="ztOS by Zerone Laboratories. Wayland, ztMETRO, VirtIO graphics and DHCP.",
     upstream="https://github.com/Zerone-Laboratories/ztOS/tree/v0.2.3-BETA-1.3", **image)

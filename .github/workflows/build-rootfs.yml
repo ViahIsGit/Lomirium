@@ -7,6 +7,7 @@ on:
     paths:
       - "tools/rootfs/ztos/**"
       - "Branding/Zyrium-*.png"
+      - "Branding/Zyrium-Mark.svg"
       - "tools/rootfs/toucharium/overlay/**"
       - "tools/rootfs/toucharium/gpu-compat/probe_virgl.c"
       - ".github/workflows/build-rootfs.yml"

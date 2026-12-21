@@ -22,7 +22,7 @@ git clone -q --depth 1 --branch v1.8.9 https://github.com/erofs/erofs-utils.git
 cd erofs-utils
 test "$(git rev-parse HEAD)" = 81169bf3cfd26b8f2b3aa3b20da23971168a90a9
 ./autogen.sh
-./configure --with-libzstd
+./configure --with-libzstd --enable-multithreading
 make -j4
 cd ..
 gcc -O2 -Wall -Wextra -Werror -std=c11 "$common/gpu-compat/probe_virgl.c" \
@@ -41,11 +41,11 @@ sudo bash "$here/configure.sh" "$root" "$work/probe"
 sudo du -sh "$root"
 sudo find "$root/var/lib/pacman/local" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort > "$out/packages.txt"
 image=Zyrium-ztOS-arm64.erofs
-sudo ./erofs-utils/mkfs/mkfs.erofs --quiet -L ZYRIUM_ZTOS -zzstd,level=12 -C65536 -b4096 "$out/$image" "$root"
+sudo ./erofs-utils/mkfs/mkfs.erofs --quiet -L ZYRIUM_ZTOS --workers=4 -zzstd,level=9 -C131072 -b4096 "$out/$image" "$root"
 sudo chown "$(id -u):$(id -g)" "$out/$image"
 ls -lh "$out/$image"
 ./erofs-utils/fsck/fsck.erofs --extract "$out/$image"
-sudo tar --numeric-owner --acls --xattrs -C "$root" -cf - . | zstd -q -T3 -10 -o "$out/Zyrium-ztOS-arm64.tar.zst"
+sudo tar --numeric-owner --acls --xattrs -C "$root" -cf - . | zstd -q -T3 -7 -f -o "$out/Zyrium-ztOS-arm64.tar.zst"
 cd "$out"
 sha256sum *.erofs *.tar.zst | tee SHA256SUMS.rootfs
 python3 "$here/manifest.py"

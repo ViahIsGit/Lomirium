@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Toucharium guest-host integration daemon (Virtio-vsock port 5600).
+"""Zyrium guest-host integration daemon (Virtio-vsock port 5600).
 
-Runs inside the Ubuntu Touch ARM64 guest under systemd and answers bounded
-newline-delimited JSON requests from Toucharium.app over AF_VSOCK (CID any,
+Runs inside the ARM64 guest under systemd and answers bounded
+newline-delimited JSON requests from the iOS host over AF_VSOCK (CID any,
 port 5600), with a local Unix socket mirror at /run/toucharium-agent.sock for
 guest-side diagnostics and testing.
 """
